@@ -1,54 +1,60 @@
 # Olano Sales Studio
 
-Help insurance sales teams prepare better, practise their pitch, follow up consistently, and understand what helps them close suitable sales.
+A working, private MVP for insurance sales teams: manage leads, prepare a meeting, practise or record a conversation, review the transcript, and follow up with context.
 
-**Status:** Planning only. Version 0.1, 14 September 2026. This repository contains the proposed product and engineering specification. No application, deployment, integrations, or completed implementation is implied.
+The interface uses Olano's orange, flat surfaces, and a responsive desktop/mobile layout. The initial workspace includes clearly labelled fictional examples that can be removed in Settings.
 
-## Start here
+## What works now
 
-Sales Studio connects the full relationship: a lead's profile, opportunities, personalised presentations, practice recordings, customer meetings, coaching feedback, follow-up messages, and eventual policies. Salespeople manage their own contacts. Managers can review the contacts, activity, and progress of their assigned teams.
+- ChatGPT sign-in and private workspaces; manager/adviser permissions enforced by the server.
+- Persistent leads and customers, contact preferences, financial profile fields, meeting dates, and linked conversation history.
+- Personalised **guided** meeting outlines, editable slides, private speaking notes, review status, presentation view, and print/PDF export.
+- Camera/microphone recording and file uploads, linked to a lead and presentation; private playback with seeking, interrupted-upload retry, session notes, and deletion.
+- Transcript editing and a transparent **checklist rating**, suggestions, optional timed annotations when transcript segments exist, and manager feedback.
+- Follow-up tasks, editable message drafts, screenshot evidence, manual sent/completion logging, and do-not-contact enforcement.
+- Team activity and practice history, with example, checklist, and AI scores distinguished.
+- Optional server-side OpenAI integration for transcription, richer meeting outlines, and transcript coaching. These actions become available when the workspace connection is configured.
 
-| Document | What it defines |
-| --- | --- |
-| [Product specification](docs/01-product-specification.md) | Users, permissions, features, journeys, scope, business rules, and acceptance criteria |
-| [UX and interface](docs/02-ux-and-interface.md) | Navigation, individual pages, mobile recording, visual direction, and accessibility |
-| [Technical architecture](docs/03-technical-architecture.md) | Stack, hosting, modules, APIs, background jobs, environments, and operations |
-| [Database and access model](docs/04-data-model.md) | Entities, relationships, ownership, state transitions, constraints, and security policies |
-| [AI and recording specification](docs/05-ai-and-recording.md) | Product-grounded proposals, video/audio capture, timestamped feedback, scores, and evaluation |
-| [Security and privacy](docs/06-security-and-privacy.md) | Login, tenant isolation, consent, retention, provider processing, insurance review, and threat controls |
-| [Delivery plan and action items](docs/07-delivery-plan.md) | Phases, issue-ready backlog, dependencies, estimates, tests, release gates, and pilot measures |
-| [Architecture decisions](docs/08-architecture-decisions.md) | Proposed decisions, reasons, alternatives, and triggers for revisiting them |
-| [Sources and open decisions](docs/09-sources-and-open-decisions.md) | Official references, verification limits, assumptions, and decisions for the pilot |
+## Deliberate prototype limits
 
-## Main decisions
+Automatic AI is **not connected by default**. The included reports labelled Example are fictional; a new checklist review uses phrase checks, not AI. Neither form of review analyses faces or infers emotions. No insurance quotes, suitability decisions, or claims of policy accuracy are generated.
 
-- **One contact record:** Leads and Customers are separate views. Conversion preserves the entire history; multiple opportunities and policies can belong to one contact.
-- **Team access:** Advisers see their own contact book. Managers see their assigned teams. Each organisation is isolated from every other organisation.
-- **Prepare before presenting:** AI uses a confirmed profile and an approved, versioned insurance product catalogue. Sparse profiles produce discovery material. Product-specific recommendations require fuller information and human review.
-- **Practise and review real meetings:** Desktop and mobile capture, audio-only and file-upload fallbacks, timestamped coaching, linked follow-up sessions, and visible processing states.
-- **Useful coaching:** Speech, content, and observable delivery feedback. No facial emotion inference, personality scoring, customer mind-reading, or automatic employment decisions.
-- **Close with a clear next step:** Every active opportunity has an owner, stage, next action, and due date. Uploaded WhatsApp screenshots and emails support review and improved drafts.
-- **Separate measures:** Coaching progress and observed sales outcomes are different metrics. Neither is a promise of a future sale.
+Recording is foreground-only, limited to 20 minutes in the capture UI. Keep the page open while recording and uploading. Files are limited to 100MB (120MB combined video/audio server limit). Provider transcription accepts at most 12MB of the audio or uploaded file. Screenshots are stored as evidence; paste their relevant text for drafting. Native mobile apps, background recording, automatic WhatsApp/email sending, payments, and renewals are later work.
 
-## Recommended stack
+The hosted site starts owner-private. An app invitation does not grant access through the ChatGPT Site's outer sharing controls. See [the implementation guide](docs/10-mvp-implementation.md) before a team pilot.
 
-Next.js and TypeScript for the responsive web application; Tailwind CSS and shadcn/ui for the interface; Supabase Auth, PostgreSQL, and private Storage in a specifically selected Singapore region; a separate Node.js media/AI worker with FFmpeg and Supabase Queues; Docker deployment on DigitalOcean App Platform in Singapore. AI providers sit behind replaceable interfaces, with an optional Olano adapter. See the [architecture](docs/03-technical-architecture.md) for rationale and constraints.
+## Stack
 
-## Delivery outline
+React 19 + TypeScript, Vinext (Next.js App Router API on Vite), shadcn/ui, Tailwind CSS, Cloudflare D1 (managed SQLite), Drizzle migrations, and private R2 media storage. ChatGPT Sites provides the hosting and authenticated identity boundary. This is a smaller implementation than the long-term architecture in the original planning documents.
 
-| Release | Outcome |
-| --- | --- |
-| P0 | Confirm the pilot, product sources, mobile capture feasibility, data requirements, and coaching benchmark |
-| P1-P2 | Secure team accounts, contact books, opportunities, activities, and follow-up tasks |
-| P3-P4 | Reviewed personalised decks, practice capture, and evidence-linked coaching; internal training beta |
-| P5-P6 | Customer meeting review, outreach evidence, manager reporting, and hardened pilot MVP |
-| P7 | Policy servicing and premium due-date tracking |
-| P8 | Direct messaging/calendar integrations, advanced role-play, and further industries |
+## Development
 
-Planning estimate: **14-18 elapsed weeks to the pilot MVP**, assuming two experienced full-stack engineers, part-time design/QA, and an insurance subject-matter reviewer available throughout. This is an estimate for this scope, not a delivery commitment. The [backlog](docs/07-delivery-plan.md) defines the work and completion gates.
+Use Node 22.13+ and the pnpm version pinned in `package.json`.
 
-## How to use this plan
+```sh
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm build
+```
 
-Review the open decisions, then implement one phase at a time. Turn the backlog rows into issues as each phase starts. Keep feature acceptance criteria, schema migrations, permission tests, and evidence for each release together. Changes to scope or architecture should update the corresponding decision record.
+The project uses the Sites/Vinext starter and its build scripts. `pnpm dev` runs the framework locally; real authenticated requests require the supported Sites identity boundary. Do not add a production authentication bypass to simplify local testing. The API tests use a test-only adapter for D1, R2, and authenticated headers.
 
-All example customers and sales information used during development must be synthetic. This repository must never contain customer recordings, production credentials, personal contact books, or licensed product documents without explicit distribution rights.
+Change `db/schema.ts`, then run `pnpm db:generate` to generate schema migrations. The deployment package stages the checked-in `drizzle` migrations; the application never creates tables at request time. All runtime data stays outside Git.
+
+For ChatGPT Sites, use the Sites build/package/publish workflow. Preserve `.openai/hosting.json` to update the same site. The SQLite and R2 binding names are `DB` and `BUCKET`. Optional secrets are `OPENAI_API_KEY` and `OPENAI_MODEL`; never commit credentials. Read the implementation guide for configuration and validation boundaries.
+
+## Documentation
+
+- [MVP implementation, operation, and next steps](docs/10-mvp-implementation.md) — current working scope.
+- [Product specification](docs/01-product-specification.md)
+- [UX and interface plan](docs/02-ux-and-interface.md)
+- [Long-term technical architecture](docs/03-technical-architecture.md)
+- [Long-term data model](docs/04-data-model.md)
+- [AI and recording plan](docs/05-ai-and-recording.md)
+- [Security and privacy plan](docs/06-security-and-privacy.md)
+- [Phases and delivery backlog](docs/07-delivery-plan.md)
+- [Architecture decisions](docs/08-architecture-decisions.md)
+- [Sources and open decisions](docs/09-sources-and-open-decisions.md)
+
+Documents 01–09 remain the full product plan. They describe future capabilities as well as MVP work; they are not a claim that those capabilities are already implemented.
