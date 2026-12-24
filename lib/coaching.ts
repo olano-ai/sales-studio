@@ -127,7 +127,6 @@ export function assessTranscript(
 ): Coaching {
   const words = text.trim().match(/\b[\w'-]+\b/g) || [],
     count = words.length;
-  const sentences = text.match(/[^.!?\n]+[.!?]?/g) || [];
   const fillerMatches = [
     ...text.matchAll(/\b(um|uh|erm|you know|basically|actually)\b/gi),
   ];

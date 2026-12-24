@@ -104,6 +104,20 @@ type Destination = {
   prep?: string;
   session?: string;
 };
+// The page tools API (WebMCP) is not in TypeScript's DOM library; this is the
+// part of it the workspace uses.
+type PageTool = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  execute: (args: Record<string, unknown>) => Promise<{
+    content: { type: "text"; text: string }[];
+  }>;
+};
+type ModelContext = {
+  registerTool?: (tool: PageTool, options: { signal: AbortSignal }) => void;
+  unregisterTool?: (name: string) => void;
+};
 export default function Studio() {
   const [state, setState] = useState<State | null>(null),
     [error, setError] = useState(""),
@@ -116,16 +130,19 @@ export default function Studio() {
   const recording = useRef(false);
   const refresh = useCallback(async () => {
     const response = await fetch("/api/studio", { cache: "no-store" });
-    const data: any = await response.json();
+    const data: State & { error?: string } = await response.json();
     if (!response.ok) {
       setUnauthorized(response.status === 401);
       throw new Error(data.error || "Your workspace could not load.");
     }
     setState(data);
     setError("");
-    return data as State;
+    return data;
   }, []);
   useEffect(() => {
+    // refresh() sets state only after its request resolves, never while this
+    // effect runs; the rule cannot see that through the async callback.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh().catch((e) => setError(e.message));
     const read = () => {
       const p = new URLSearchParams(location.search);
@@ -150,18 +167,18 @@ export default function Studio() {
     return () => window.removeEventListener("popstate", read);
   }, [refresh]);
   const mutate: Mutate = useCallback(
-    async (body, ai = false) => {
+    async <T,>(body: Record<string, unknown>, ai = false) => {
       try {
         const response = await fetch(ai ? "/api/ai" : "/api/studio", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
-        const result: any = await response.json();
+        const result: { error?: string; record?: T } = await response.json();
         if (!response.ok)
           throw new Error(result.error || "That change could not be saved.");
         await refresh();
-        return result.record ?? result;
+        return result.record ?? (result as T);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Please try again.");
         throw e;
@@ -188,12 +205,14 @@ export default function Studio() {
   const onActive = useCallback((active: boolean) => {
     recording.current = active;
   }, []);
+  const userId = state?.user.id;
   useEffect(() => {
-    if (!state) return;
-    const context = (document as any).modelContext;
+    if (!userId) return;
+    const context = (document as Document & { modelContext?: ModelContext })
+      .modelContext;
     if (!context?.registerTool) return;
     const controller = new AbortController();
-    const registrations = [
+    const registrations: PageTool[] = [
       {
         name: "navigate_sales_studio",
         description: "Open a visible Sales Studio section.",
@@ -202,12 +221,14 @@ export default function Studio() {
           properties: { view: { type: "string", enum: views } },
           required: ["view"],
         },
-        execute: async (args: any) => {
-          if (!views.includes(args.view)) throw new Error("Unknown section");
+        execute: async (args) => {
+          const view = args.view;
+          if (typeof view !== "string" || !views.includes(view))
+            throw new Error("Unknown section");
           if (recording.current)
             throw new Error("Save the active recording first");
-          go(args.view);
-          return { content: [{ type: "text", text: `Opened ${args.view}.` }] };
+          go(view as View);
+          return { content: [{ type: "text", text: `Opened ${view}.` }] };
         },
       },
       {
@@ -224,10 +245,10 @@ export default function Studio() {
           },
           required: ["name"],
         },
-        execute: async (args: any) => {
+        execute: async (args) => {
           if (recording.current)
             throw new Error("Save the active recording first");
-          const lead = await mutate({
+          const lead = await mutate<Lead>({
             action: "save_lead",
             data: {
               name: args.name,
@@ -264,7 +285,7 @@ export default function Studio() {
       if (context.unregisterTool)
         for (const tool of registrations) context.unregisterTool(tool.name);
     };
-  }, [state?.user.id, go, mutate]);
+  }, [userId, go, mutate]);
   if (!state)
     return (
       <div className="loading-screen">
@@ -367,7 +388,7 @@ export default function Studio() {
             <div className="example-banner">
               <span>
                 <span className="tiny-dot" />
-                You're exploring with fictional example data.
+                You&apos;re exploring with fictional example data.
               </span>
               <button onClick={() => go("settings")}>
                 Manage examples
@@ -1084,7 +1105,7 @@ function LeadForm({
     [owner, setOwner] = useState(lead?.memberId || state.user.id),
     [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false);
-  function value(key: keyof typeof form, v: any) {
+  function value(key: keyof typeof form, v: string | boolean) {
     setForm((f) => ({ ...f, [key]: v }));
   }
   async function submit(e: React.FormEvent) {
@@ -1097,7 +1118,7 @@ function LeadForm({
         income: form.income === "" ? null : Number(form.income),
         budget: form.budget === "" ? null : Number(form.budget),
       };
-      const r = await mutate({
+      const r = await mutate<Lead>({
         action: "save_lead",
         id: lead?.id,
         revision: lead?.revision,
@@ -1311,7 +1332,8 @@ function LeadDetail({
         <SheetTitle>{lead.name}</SheetTitle>
         <SheetDescription>
           {lead.example ? "Fictional example contact · " : ""}
-          {state.members.find((m) => m.id === lead.memberId)?.name}'s contact
+          {state.members.find((m) => m.id === lead.memberId)?.name}&apos;s
+          contact
         </SheetDescription>
       </SheetHeader>
       <div className="lead-detail-body">

@@ -5,12 +5,9 @@ import {
   MessagesSquare,
   Check,
   Copy,
-  CalendarDays,
   Upload,
   Send,
-  Clock3,
   Sparkles,
-  Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +46,7 @@ export default function Followups({
   async function add() {
     setBusy(true);
     try {
-      const t = await mutate({
+      const t = await mutate<Task>({
         action: "save_task",
         data: {
           leadId,
@@ -262,7 +259,7 @@ function TaskDetail({
     setBusy(true);
     try {
       await save();
-      const t = await mutate(
+      const t = await mutate<Task>(
         { action: ai ? "followup" : "draft_followup", id: task.id },
         ai,
       );
@@ -283,7 +280,7 @@ function TaskDetail({
         headers: { "Content-Type": file.type },
         body: file,
       });
-      const data: any = await r.json();
+      const data: { error?: string } = await r.json();
       if (!r.ok) throw new Error(data.error);
       await mutate({
         action: "save_task",
@@ -355,15 +352,18 @@ function TaskDetail({
         </label>
         <small>Redact before uploading. PNG/JPG/WebP, up to 5MB.</small>
       </div>
-      {(task as any).evidence?.length > 0 && (
+      {task.evidence && task.evidence.length > 0 && (
         <div className="evidence-gallery">
-          {(task as any).evidence.map((e: any) => (
+          {task.evidence.map((e) => (
             <button
               key={e.id}
               onClick={() =>
                 setShowImage(`/api/evidence/${task.id}?file=${e.id}`)
               }
             >
+              {/* A private screenshot read with the signed-in session and never
+                  cached, so the image optimiser can neither fetch nor store it. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 alt="Saved outreach screenshot"
                 src={`/api/evidence/${task.id}?file=${e.id}`}
@@ -479,7 +479,11 @@ function TaskDetail({
               Uploaded by your team. Verify the context before using it.
             </DialogDescription>
           </DialogHeader>
-          {showImage && <img src={showImage} alt="Outreach screenshot" />}
+          {showImage && (
+            // The same private screenshot at full size; see the gallery above.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={showImage} alt="Outreach screenshot" />
+          )}
         </DialogContent>
       </Dialog>
     </section>

@@ -1,14 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Video,
   Mic,
   Upload,
   Square,
   Play,
-  Pause,
   Check,
-  Clock3,
   FileText,
   Sparkles,
   ChevronLeft,
@@ -16,8 +14,6 @@ import {
   Trash2,
   ShieldCheck,
   MessageSquare,
-  Download,
-  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +31,26 @@ import {
   type Prep,
   type Session,
 } from "@/lib/types";
+// The Web Speech API is not in TypeScript's DOM library yet; this is the part
+// of it the live captions use.
+type Recogniser = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult:
+    | ((event: {
+        resultIndex: number;
+        results: SpeechRecognitionResultList;
+      }) => void)
+    | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => Recogniser;
+  webkitSpeechRecognition?: new () => Recogniser;
+};
 export default function Recording({
   state,
   mutate,
@@ -84,7 +100,7 @@ export default function Recording({
     audioChunks = useRef<Blob[]>([]),
     started = useRef(0),
     timer = useRef<ReturnType<typeof setInterval> | null>(null),
-    recognition = useRef<any>(null),
+    recognition = useRef<Recogniser | null>(null),
     segments = useRef<Session["segments"]>([]),
     marks = useRef<
       {
@@ -97,9 +113,11 @@ export default function Recording({
     durationRef = useRef(0),
     activeRef = useRef(false),
     partialRef = useRef(false),
+    previewUrl = useRef(""),
     fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     onActive(recording || !!blob || busy);
+    return () => onActive(false);
   }, [recording, blob, busy, onActive]);
   const prep = preps.find((p) => p.id === prepId),
     session = sessions.find((s) => s.id === selected);
@@ -113,18 +131,37 @@ export default function Recording({
       if (timer.current) clearInterval(timer.current);
       if (audioContext.current?.state !== "closed")
         void audioContext.current?.close();
-      onActive(false);
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     },
     [],
   );
-  useEffect(() => {
-    if (blob) {
-      const url = URL.createObjectURL(blob);
-      setPreview(url);
-      return () => URL.revokeObjectURL(url);
-    }
-    setPreview("");
-  }, [blob]);
+  // Sets or clears the recording that is waiting to be saved together with the
+  // object URL that previews it, and releases the previous URL. Doing this in
+  // the handlers that change the recording keeps the two in step without an
+  // effect that sets state.
+  function keep(next: Blob | null) {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = next ? URL.createObjectURL(next) : "";
+    setBlob(next);
+    setPreview(previewUrl.current);
+  }
+  const stopCapture = useCallback(() => {
+    if (!activeRef.current) return;
+    activeRef.current = false;
+    durationRef.current = Math.round((Date.now() - started.current) / 1000);
+    setDuration(durationRef.current);
+    recorders.current.forEach((r) => {
+      if (r.state !== "inactive") r.stop();
+    });
+    recognition.current?.stop();
+    if (timer.current) clearInterval(timer.current);
+    streams.current.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+    if (audioContext.current?.state !== "closed")
+      void audioContext.current?.close();
+    setRecording(false);
+    onActive(false);
+    if (video.current) video.current.srcObject = null;
+  }, [onActive]);
   useEffect(() => {
     function hidden() {
       if (document.hidden && activeRef.current) {
@@ -148,26 +185,9 @@ export default function Recording({
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("beforeunload", unload);
     };
-  }, []);
-  function stopCapture() {
-    if (!activeRef.current) return;
-    activeRef.current = false;
-    durationRef.current = Math.round((Date.now() - started.current) / 1000);
-    setDuration(durationRef.current);
-    recorders.current.forEach((r) => {
-      if (r.state !== "inactive") r.stop();
-    });
-    recognition.current?.stop();
-    if (timer.current) clearInterval(timer.current);
-    streams.current.forEach((s) => s.getTracks().forEach((t) => t.stop()));
-    if (audioContext.current?.state !== "closed")
-      void audioContext.current?.close();
-    setRecording(false);
-    onActive(false);
-    if (video.current) video.current.srcObject = null;
-  }
+  }, [stopCapture]);
   async function newSession() {
-    return mutate({
+    return mutate<Session>({
       action: "create_session",
       data: {
         leadId,
@@ -209,7 +229,7 @@ export default function Recording({
       marks.current = [{ slide: 0, time: 0 }];
       transcript.current = "";
       setCapturedText("");
-      setBlob(null);
+      keep(null);
       setAudioBlob(null);
       partialRef.current = false;
       setPartial(false);
@@ -238,7 +258,7 @@ export default function Recording({
         }
       };
       recorder.onstop = () =>
-        setBlob(
+        keep(
           new Blob(chunks.current, {
             type: recorder.mimeType || mime || "video/webm",
           }),
@@ -307,8 +327,8 @@ export default function Recording({
       }
       if (liveText) {
         const SR =
-          (window as any).SpeechRecognition ||
-          (window as any).webkitSpeechRecognition;
+          (window as SpeechWindow).SpeechRecognition ||
+          (window as SpeechWindow).webkitSpeechRecognition;
         if (SR) {
           const sr = new SR();
           recognition.current = sr;
@@ -316,7 +336,7 @@ export default function Recording({
           sr.interimResults = false;
           sr.lang = "en-SG";
           let previous = 0;
-          sr.onresult = (event: any) => {
+          sr.onresult = (event) => {
             for (let i = event.resultIndex; i < event.results.length; i++) {
               if (event.results[i].isFinal) {
                 const text = event.results[i][0].transcript;
@@ -365,7 +385,7 @@ export default function Recording({
     durationRef.current = 0;
     setDuration(0);
     setCapturedText("");
-    setBlob(file);
+    keep(file);
     setAudioBlob(null);
     setCaptureId("");
     setPartial(false);
@@ -409,7 +429,7 @@ export default function Recording({
           body: slice,
         },
       );
-      const result: any = await r.json();
+      const result: { error?: string } = await r.json();
       if (!r.ok)
         throw new Error(
           result.error || "Upload interrupted. Try again from this tab.",
@@ -465,7 +485,7 @@ export default function Recording({
           segments: segments.current,
         });
       setSelected(sid);
-      setBlob(null);
+      keep(null);
       setAudioBlob(null);
       setCaptureId("");
       transcript.current = "";
@@ -537,7 +557,7 @@ export default function Recording({
                 value={mode}
                 disabled={recording || !!captureId}
                 onChange={(v) => {
-                  setMode(v as any);
+                  setMode(v === "meeting" ? "meeting" : "practice");
                   setTitle(
                     v === "meeting"
                       ? "Customer meeting"
@@ -701,7 +721,7 @@ export default function Recording({
                     {audioOnly ? <Mic size={32} /> : <Video size={32} />}
                   </div>
                   <h3>Your space to practise.</h3>
-                  <p>Take a breath. You don't need to get it perfect.</p>
+                  <p>Take a breath. You don&apos;t need to get it perfect.</p>
                   <span>Your camera starts only when you choose Record.</span>
                 </div>
               )}
@@ -786,7 +806,7 @@ export default function Recording({
                     size="sm"
                     disabled={busy}
                     onClick={() => {
-                      setBlob(null);
+                      keep(null);
                       setAudioBlob(null);
                       setCaptureId("");
                       setDuration(0);
@@ -928,13 +948,20 @@ function SessionReview({
   close: () => void;
 }) {
   const [text, setText] = useState(session.transcript),
+    [savedText, setSavedText] = useState(session.transcript),
     [notes, setNotes] = useState(session.notes),
     [busy, setBusy] = useState(false),
     [comment, setComment] = useState("");
   const player = useRef<HTMLVideoElement>(null);
   const report = session.report;
-  useEffect(() => setText(session.transcript), [session.transcript]);
-  async function act(body: any, ai = false) {
+  // When the saved transcript changes (a save, or a new transcription), show it
+  // in the editor. Comparing while rendering, rather than in an effect, means
+  // the editor never paints the previous text against the new transcript.
+  if (savedText !== session.transcript) {
+    setSavedText(session.transcript);
+    setText(session.transcript);
+  }
+  async function act(body: Record<string, unknown>, ai = false) {
     setBusy(true);
     try {
       await mutate(body, ai);

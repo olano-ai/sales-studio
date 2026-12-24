@@ -11,13 +11,28 @@ import {
   createRecord,
   allRecords,
   bucket,
-  event,
   now,
   id,
 } from "@/lib/server";
 import { prepareMeeting, assessTranscript } from "@/lib/coaching";
-import type { Lead, Product, Session, Task } from "@/lib/types";
+import type { Product } from "@/lib/types";
 export const dynamic = "force-dynamic";
+// What the client sends for each AI action. As in the studio route, the body
+// is not validated as a whole, and the ids only ever reach bound SQL parameters
+// scoped to the caller's workspace.
+type AiRequest =
+  | {
+      action: "prepare";
+      leadId: string;
+      id?: undefined;
+      productIds?: unknown;
+      goal?: unknown;
+    }
+  | {
+      action: "coach" | "transcribe" | "followup";
+      id: string;
+      leadId?: undefined;
+    };
 async function callAI(key: string, instruction: string, input: unknown) {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -26,7 +41,7 @@ async function callAI(key: string, instruction: string, input: unknown) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: (env as any).OPENAI_MODEL || "gpt-4.1-mini",
+      model: env.OPENAI_MODEL || "gpt-4.1-mini",
       temperature: 0.3,
       max_tokens: 3000,
       response_format: { type: "json_object" },
@@ -47,7 +62,8 @@ async function callAI(key: string, instruction: string, input: unknown) {
       502,
       "The AI service could not finish. Try again, or use the built-in guided option.",
     );
-  const r: any = await response.json();
+  const r: { choices?: { message?: { content?: string } }[] } =
+    await response.json();
   try {
     return JSON.parse(r.choices?.[0]?.message?.content || "");
   } catch {
@@ -70,7 +86,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 120000)
       throw new HttpError(413, "Please use a shorter transcript.");
-    const b = JSON.parse(raw);
+    const b: AiRequest = JSON.parse(raw);
     const quota = await c.db
       .prepare(
         "INSERT INTO audit (id,workspace_id,member_id,action,record_id,created_at) SELECT ?,?,?,'ai.requested',?,? WHERE (SELECT COUNT(*) FROM audit WHERE workspace_id=? AND action='ai.requested' AND created_at>=?) < 30",
@@ -92,7 +108,7 @@ export async function POST(request: Request) {
       );
     let result;
     if (b.action === "prepare") {
-      const lead = (await record(c, b.leadId, "lead")) as Lead;
+      const lead = await record(c, b.leadId, "lead");
       const products = (await allRecords(c)).filter(
         (r) =>
           r.kind === "product" &&
@@ -145,7 +161,7 @@ export async function POST(request: Request) {
         lead.memberId,
       );
     } else if (b.action === "coach") {
-      const session = (await record(c, b.id, "session")) as Session;
+      const session = await record(c, b.id, "session");
       if (!session.consent || !session.aiConsent)
         throw new HttpError(
           403,
@@ -178,7 +194,7 @@ export async function POST(request: Request) {
             .length(5),
         })
         .parse(rawReport);
-      const current = (await record(c, b.id, "session")) as Session;
+      const current = await record(c, b.id, "session");
       if (
         !current.consent ||
         !current.aiConsent ||
@@ -209,7 +225,7 @@ export async function POST(request: Request) {
         },
       });
     } else if (b.action === "transcribe") {
-      const session = (await record(c, b.id, "session")) as Session;
+      const session = await record(c, b.id, "session");
       if (!session.consent || !session.aiConsent)
         throw new HttpError(
           403,
@@ -264,7 +280,8 @@ export async function POST(request: Request) {
           502,
           "Automatic transcription could not finish. You can still add the spoken text yourself.",
         );
-      const transcription: any = await r.json();
+      const transcription: { text?: unknown; segments?: unknown } =
+        await r.json();
       const current = await record(c, b.id, "session");
       if (!current.consent || !current.aiConsent)
         throw new HttpError(403, "Processing permission was withdrawn.");
@@ -291,8 +308,8 @@ export async function POST(request: Request) {
         report: null,
       });
     } else if (b.action === "followup") {
-      const task = (await record(c, b.id, "task")) as Task;
-      const lead = (await record(c, task.leadId, "lead")) as Lead;
+      const task = await record(c, b.id, "task");
+      const lead = await record(c, task.leadId, "lead");
       if (!lead.contactAllowed)
         throw new HttpError(403, "This lead is marked do not contact.");
       const out = await callAI(

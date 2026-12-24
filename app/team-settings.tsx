@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import {
-  Users,
   Video,
   Plus,
   Check,
@@ -9,7 +8,6 @@ import {
   BookOpen,
   Settings,
   Trash2,
-  Sparkles,
   ArrowUpRight,
   ShieldCheck,
 } from "lucide-react";
@@ -73,7 +71,7 @@ export function Team({
   const chart = plotted
     .slice()
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .map((s, i) => ({
+    .map((s) => ({
       name: new Date(s.createdAt).toLocaleDateString("en-SG", {
         day: "numeric",
         month: "short",
@@ -384,10 +382,10 @@ export function WorkspaceSettings({
     });
   const manager = state.user.role === "manager",
     products = state.records.filter((r) => r.kind === "product") as Product[];
-  async function run(body: any) {
+  async function run<T = unknown>(body: Record<string, unknown>) {
     setBusy(true);
     try {
-      return await mutate(body);
+      return await mutate<T>(body);
     } finally {
       setBusy(false);
     }
@@ -506,8 +504,8 @@ export function WorkspaceSettings({
             )}
           </div>
           <p className="muted">
-            Add verified facts from your agency's current product materials.
-            Select them when preparing a meeting.
+            Add verified facts from your agency&apos;s current product
+            materials. Select them when preparing a meeting.
           </p>
           {products.length ? (
             products.map((p) => (
@@ -589,7 +587,8 @@ export function WorkspaceSettings({
               </Button>
               <p className="helper-text">
                 This grants workspace membership after they sign in with the
-                invited email. It does not change the Site's private access.
+                invited email. It does not change the Site&apos;s private
+                access.
               </p>
             </>
           ) : (
@@ -620,9 +619,11 @@ export function WorkspaceSettings({
                 busy={busy}
                 disabled={!email}
                 onClick={() =>
-                  void run({ action: "invite", email, role }).then((r) =>
-                    setInviteUrl(r.inviteUrl),
-                  )
+                  void run<{ inviteUrl: string }>({
+                    action: "invite",
+                    email,
+                    role,
+                  }).then((r) => setInviteUrl(r.inviteUrl))
                 }
               >
                 Create invitation link

@@ -91,7 +91,7 @@ export async function GET(
     const c = await context(),
       task = await record(c, (await params).id, "task");
     const eid = new URL(request.url).searchParams.get("file");
-    const evidence = (task.evidence || []).find((e: any) => e.id === eid);
+    const evidence = (task.evidence || []).find((e) => e.id === eid);
     if (!evidence)
       throw new HttpError(404, "This screenshot is not available.");
     const object = await bucket().get(evidence.key);
