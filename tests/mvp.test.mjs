@@ -570,6 +570,61 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
     },
   );
   await t.test(
+    "a missing or malformed record id is refused as a client error",
+    async (t) => {
+      login("manager-one", "manager@example.com");
+      // Every failure that becomes a 500 is logged, so nothing may be logged.
+      const failures = t.mock.method(console, "error", () => {});
+      const unavailable = { error: "This record is not available." };
+      const before = (await state()).records;
+      for (const action of [
+        "complete_task",
+        "draft_followup",
+        "mark_sent",
+        "save_prep",
+        "review_prep",
+        "finish_session",
+        "save_transcript",
+        "analyse",
+        "session_note",
+        "coach_comment",
+        "withdraw_session",
+        "delete_session",
+      ])
+        assert.deepEqual(await send({ action }, 404), unavailable, action);
+      assert.deepEqual(await send({ action: "prepare" }, 404), unavailable);
+      for (const id of [null, 42, true, [lead.id], { id: lead.id }])
+        assert.deepEqual(
+          await send({ action: "review_prep", id, reviewed: true }, 404),
+          unavailable,
+          JSON.stringify(id),
+        );
+      // The AI route reads the same ids once a key is configured. Each lookup
+      // comes before any call to the provider, which this test never allows.
+      t.mock.method(globalThis, "fetch", async () => {
+        throw new Error("The test must not call the AI provider.");
+      });
+      env.OPENAI_API_KEY = "not-a-real-key";
+      try {
+        for (const action of ["prepare", "coach", "transcribe", "followup"]) {
+          const response = await ai.POST(
+            new Request(origin + "/api/ai", {
+              method: "POST",
+              headers: { origin, "content-type": "application/json" },
+              body: JSON.stringify({ action }),
+            }),
+          );
+          assert.equal(response.status, 404, action);
+          assert.deepEqual(await response.json(), unavailable, action);
+        }
+      } finally {
+        delete env.OPENAI_API_KEY;
+      }
+      assert.equal(failures.mock.callCount(), 0);
+      assert.deepEqual((await state()).records, before);
+    },
+  );
+  await t.test(
     "AI is explicitly unavailable without a server key",
     async () => {
       const response = await ai.POST(

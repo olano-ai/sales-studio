@@ -131,6 +131,10 @@ export async function record(
   recordId: string,
   kind?: string,
 ): Promise<any> {
+  // Ids arrive unchecked from request bodies. D1 throws when asked to bind a
+  // missing or structured value, which would surface as a server failure.
+  if (typeof recordId !== "string")
+    throw new HttpError(404, "This record is not available.");
   const row = await c.db
     .prepare("SELECT * FROM records WHERE id = ? AND workspace_id = ?")
     .bind(recordId, c.workspace.id)
