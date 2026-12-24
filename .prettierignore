@@ -1,0 +1,23 @@
+# Generated
+pnpm-lock.yaml
+drizzle/
+dist/
+
+# Vendored as published (see THIRD_PARTY_NOTICES.md)
+components/ui/
+hooks/use-mobile.ts
+vendor/
+build/
+
+# Starter configuration and scripts from the Sites tooling, kept as shipped
+next.config.ts
+tsconfig.json
+vite.config.ts
+scripts/execution-profile.mjs
+scripts/install-ci.mjs
+scripts/pnpm-install.mjs
+scripts/run-framework.mjs
+scripts/sites-env.mjs
+
+# Prose is wrapped by hand
+*.md

@@ -74,7 +74,7 @@ These questions do not block saving or reviewing the plan. Resolve each by its s
 | Practice visibility | Submitted recordings/reports visible to assigned manager, clearly disclosed | Agency + privacy reviewer | P0/P1 |
 | Retention and consent collection | Proposed practice defaults; live customer schedule requires agency approval | Agency privacy/insurance reviewer | Before live customer data |
 | AI provider, model, regional/retention settings | Adapter boundary; OpenAI initial benchmark candidate | Engineering + privacy reviewer | P0/P3 |
-| Olano integration | Optional adapter, verified contracts before development | Carlos + engineering | P0 or P8 |
+| Olano integration | Optional adapter, verified contracts before development | Product owner + engineering | P0 or P8 |
 | Monthly usage/spend limits | Explicit per-organisation cap required; amount after benchmark | Product + engineering | P0/P6 |
 | Expected volume and SLA | Pilot envelope in architecture; no contractual SLA yet | Partner + engineering | P0/P6 |
 | Official messaging channels | Manual evidence and sending in MVP | Partner + agency | P8 |
