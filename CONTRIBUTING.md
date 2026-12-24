@@ -28,6 +28,11 @@ labelled fictional examples.
 `.wrangler/`. Run it again after you add a migration. To start from an empty
 database, stop the dev server, delete `.wrangler/` and run it again.
 
+Cloudflare's Local Explorer, a browser for the local database and bucket at
+`/cdn-cgi/local/explorer`, is switched off in `pnpm dev` because it does not go
+through sign-in. Start the server with `X_LOCAL_EXPLORER=true pnpm dev` when you
+want it.
+
 The AI actions are optional. To try them, copy `.dev.vars.example` to
 `.dev.vars`, add an OpenAI API key and restart `pnpm dev`.
 

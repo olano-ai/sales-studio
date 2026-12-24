@@ -53,6 +53,13 @@ export default defineConfig(async () => {
   process.env.WRANGLER_REGISTRY_PATH ??= ".wrangler/dev-registry";
   process.env.MINIFLARE_REGISTRY_PATH ??= ".wrangler/registry";
 
+  // Newer Cloudflare tooling serves a "Local Explorer" on the dev server at
+  // /cdn-cgi/local/explorer: a browser for the local database and bucket that
+  // does not go through the application's sign-in. Keep it, and the request
+  // capture that feeds it, off unless asked for: X_LOCAL_EXPLORER=true pnpm dev
+  process.env.X_LOCAL_EXPLORER ??= "false";
+  process.env.X_LOCAL_OBSERVABILITY ??= "false";
+
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
