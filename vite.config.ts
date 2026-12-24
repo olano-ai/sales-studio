@@ -57,6 +57,7 @@ export default defineConfig(async () => {
   // /cdn-cgi/local/explorer: a browser for the local database and bucket that
   // does not go through the application's sign-in. Keep it, and the request
   // capture that feeds it, off unless asked for: X_LOCAL_EXPLORER=true pnpm dev
+  // scripts/local-tooling-defaults.mjs does the same for `pnpm start`.
   process.env.X_LOCAL_EXPLORER ??= "false";
   process.env.X_LOCAL_OBSERVABILITY ??= "false";
 
