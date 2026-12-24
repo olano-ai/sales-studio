@@ -1,0 +1,26 @@
+# Sales Studio on one server, reachable on port 3000 over plain HTTP.
+#
+#   docker compose up -d
+#   docker compose logs sales-studio     (shows the setup code for the first account)
+#
+# Good for trying it out, for a private network, or behind a reverse proxy
+# you already run. For a server on the internet use compose.https.yaml, which
+# adds HTTPS. Settings come from a .env file next to this one: see
+# .env.example and docs/self-hosting.md.
+services:
+  sales-studio:
+    build: .
+    image: sales-studio
+    restart: unless-stopped
+    ports:
+      - "${SALES_STUDIO_PORT:-3000}:3000"
+    environment:
+      SALES_STUDIO_URL: ${SALES_STUDIO_URL:-}
+      SALES_STUDIO_SETUP_CODE: ${SALES_STUDIO_SETUP_CODE:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    volumes:
+      - sales-studio-data:/data
+
+volumes:
+  sales-studio-data:

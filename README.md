@@ -12,8 +12,7 @@ that way, but nothing in the loop is specific to one industry.
 
 > **Status: early prototype.** It works end to end and has tests, but it has
 > not been through a security audit or a production pilot. Read
-> [Deploying](#deploying) and [SECURITY.md](SECURITY.md) before you put real
-> customer data in it.
+> [SECURITY.md](SECURITY.md) before you put real customer data in it.
 
 <p align="center">
   <img src="docs/assets/overview.png" alt="The overview page: open leads, follow-ups to make, practice sessions, and shortcuts to prepare a meeting or start practising" width="820">
@@ -75,7 +74,38 @@ Limits worth knowing before you try it:
 [docs/10-mvp-implementation.md](docs/10-mvp-implementation.md) is the detailed
 account of what this version implements and what it leaves out.
 
-## Quick start
+## Run it on your own server
+
+Sales Studio installs on any Linux server as one Node.js process with a SQLite
+file and a folder of uploads, and signs people in with its own email and
+password accounts. With Docker:
+
+```bash
+git clone https://github.com/olano-ai/sales-studio.git
+```
+
+```bash
+cd sales-studio
+```
+
+```bash
+docker compose up -d --build
+```
+
+```bash
+docker compose logs sales-studio
+```
+
+Open `http://<server address>:3000` and create the first account with the setup
+code from the log. That account owns the workspace; everyone else joins through
+an invitation link.
+
+[docs/self-hosting.md](docs/self-hosting.md) covers the rest: HTTPS with a
+domain (`compose.https.yaml`), installing without Docker, the settings,
+backups, upgrades, and what to do about a forgotten password. Use HTTPS for
+anything beyond a private network.
+
+## Develop it locally
 
 You need Node.js 22.13 or later. The pnpm version is pinned in `package.json`,
 and Corepack (shipped with Node.js 22) installs it for you.
@@ -120,22 +150,49 @@ pnpm test
 pnpm build
 ```
 
-`pnpm test` runs the real route handlers against an in-memory SQLite database
-built from the checked-in migrations.
+`pnpm test` runs the real route handlers against SQLite databases built from
+the checked-in migrations, for both builds.
 
-## Deploying
+To work on the standalone server instead of the hosted build:
 
-### How sign-in works, and why it matters
+```bash
+pnpm dev:standalone
+```
 
-Sales Studio has **no sign-in of its own**. It trusts three request headers that
-its host sets after authenticating the person
+It serves <http://localhost:3000>, keeps its data in `./data`, and prints the
+setup code for the first account in the terminal. `pnpm build:standalone` and
+`pnpm start:standalone` build and run the production server.
+
+## Two builds, two ways of signing in
+
+The same code builds for two hosts. Which one you get is fixed when you build;
+there is no switch to flip at run time.
+
+| | Standalone server | ChatGPT Sites |
+| --- | --- | --- |
+| Build | `pnpm build:standalone` | `pnpm build` |
+| Runs on | Node.js on your own server | A Cloudflare Worker on Sites |
+| Database and files | A SQLite file and a folder | D1 and R2 |
+| Sign-in | Its own email and password accounts | Done by the host, passed in request headers |
+
+### The standalone server
+
+It signs people in itself, and the code that reads the host's identity headers
+is not in this build at all, so sending those headers does nothing.
+[docs/self-hosting.md](docs/self-hosting.md) is the guide.
+
+### The hosted build: how sign-in works, and why it matters
+
+The hosted build has **no sign-in of its own**. It trusts three request headers
+that its host sets after authenticating the person
 (`oai-authenticated-user-id`, `oai-authenticated-user-email` and
 `oai-authenticated-user-full-name`).
 
 That is safe only when every request reaches the application through a host that
 removes those headers from incoming requests and sets them itself. **If you
 expose the built Worker directly to the internet, anyone can send those headers
-and act as any user.** Do not do that.
+and act as any user.** Do not do that. To run Sales Studio somewhere other than
+Sites, use the standalone server.
 
 The development server (`pnpm dev`) strips those headers from browser requests
 and supplies the simulated user on your own machine only. The production preview
@@ -165,14 +222,14 @@ database, the object storage and the identity headers described above.
 See the [ChatGPT Sites documentation](https://learn.chatgpt.com/docs/sites) for
 the publishing workflow itself.
 
-### Anywhere else
+### The Worker on your own Cloudflare account
 
-The build output is a Cloudflare Worker that uses D1 and R2, so it can run on
+The hosted build is a Cloudflare Worker that uses D1 and R2, so it can run on
 your own Cloudflare account, but we have not done that and do not document it.
 If you try, you must put an authenticating proxy in front of the Worker that
 removes the three identity headers from every incoming request and sets them
 from a verified session. Treat that proxy as part of the application's security
-boundary.
+boundary. The standalone server is the supported way to run it yourself.
 
 ## Security and privacy
 
@@ -189,16 +246,19 @@ what the application enforces, and what is left to the person deploying it.
 
 React 19 and TypeScript on [Vinext](https://github.com/cloudflare/vinext) (the
 Next.js App Router API on Vite), [shadcn/ui](https://ui.shadcn.com) with
-Tailwind CSS 4, Cloudflare D1 (SQLite) through Drizzle migrations, and R2 for
-recordings and screenshots.
+Tailwind CSS 4, and SQLite through Drizzle migrations. The hosted build uses
+Cloudflare D1 and R2; the standalone server uses Node's built-in SQLite and a
+folder on disk behind the same interfaces, with no extra dependencies.
 
 | Path | Contents |
 | --- | --- |
-| `app/` | The pages and the four API routes (`studio`, `media`, `evidence`, `ai`) |
+| `app/` | The pages and the API routes (`studio`, `media`, `evidence`, `ai`, `account`, `health`) |
 | `lib/server.ts` | Identity, workspace access, record ownership, audit |
+| `standalone/` | The standalone server: SQLite and disk storage, accounts, start and admin commands |
+| `Dockerfile`, `compose*.yaml` | The standalone server as a container |
 | `lib/coaching.ts` | Guided preparation, the checklist review, the follow-up template |
 | `db/schema.ts`, `drizzle/` | Database schema and checked-in migrations |
-| `tests/mvp.test.mjs` | Route tests against SQLite |
+| `tests/` | Route tests against SQLite, for the hosted and the standalone build |
 | `components/ui/`, `vendor/` | shadcn/ui, vendored as published |
 | `build/`, `scripts/` | Hosting plugin and starter scripts from the Sites tooling |
 
@@ -206,6 +266,8 @@ recordings and screenshots.
 
 ## Documentation
 
+- [Running it on your own server](docs/self-hosting.md): install, settings,
+  accounts, backups and upgrades for the standalone server.
 - [What this version implements](docs/10-mvp-implementation.md): the working
   scope, the data model, the exact AI boundaries, and the validation done.
 

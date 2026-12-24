@@ -1,0 +1,21 @@
+# Keep the build context to the source: no installed packages, build output,
+# local state, secrets or data.
+.git
+.github
+node_modules
+dist
+data
+.next
+.vinext
+.wrangler
+.sites-runtime
+.agents
+.codex
+outputs
+work
+coverage
+.env*
+.dev.vars*
+*.tsbuildinfo
+*.log
+*.pem

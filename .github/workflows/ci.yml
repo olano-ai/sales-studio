@@ -1,6 +1,7 @@
 name: CI
 
-# The same five checks CONTRIBUTING.md asks for before a pull request.
+# The same five checks CONTRIBUTING.md asks for before a pull request, then
+# the standalone server: built, started once and probed.
 
 on:
   push:
@@ -42,3 +43,30 @@ jobs:
       - run: pnpm test
 
       - run: pnpm build
+
+      - run: pnpm build:standalone
+
+      # The standalone server signs people in itself. The code that reads the
+      # hosted build's identity headers must not be in it at all.
+      - name: Standalone build contains no host identity code
+        run: |
+          if grep -rl "oai-authenticated" dist/standalone; then
+            echo "::error::The standalone build reads host identity headers."
+            exit 1
+          fi
+
+      - name: Standalone server starts and refuses forged identity headers
+        env:
+          SALES_STUDIO_DATA_DIR: ${{ runner.temp }}/sales-studio-data
+          PORT: "3999"
+          HOST: 127.0.0.1
+        run: |
+          node standalone/start.mjs > server.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "Ready" server.log && break; sleep 1; done
+          cat server.log
+          grep -q "Ready" server.log
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3999/)" = 200
+          test "$(curl -s http://127.0.0.1:3999/api/account)" = '{"setupRequired":true,"account":null}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3999/api/studio)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'oai-authenticated-user-id: someone' -H 'oai-authenticated-user-email: someone@example.com' http://127.0.0.1:3999/api/studio)" = 401
+          test -f "$SALES_STUDIO_DATA_DIR/sales-studio.sqlite"

@@ -16,7 +16,7 @@ Status: first implementation, 14 September 2026. This document narrows the origi
 
 | Section | Working implementation | Deliberately deferred |
 | --- | --- | --- |
-| Sign-up / workspace | ChatGPT identity; automatic first workspace; email-bound, hashed, expiring invitations; manager/adviser permissions | Independent password login, SSO, account lifecycle admin, multiple-workspace switcher |
+| Sign-up / workspace | ChatGPT identity on Sites, or built-in email and password accounts on the standalone server; automatic first workspace; email-bound, hashed, expiring invitations; manager/adviser permissions; on the standalone server, owner-made password links and removal of a teammate's access | SSO, two-step sign-in, email delivery, deleting a member with their records, multiple-workspace switcher |
 | Overview | Actual stored counts; upcoming dates; due tasks; actionable preparation/practice cards | Revenue forecasts and fabricated conversion predictions |
 | Leads / customers | Profile, ownership on creation, stage, confirmed won transition, contact preference, search/filter, history | Bulk import, reassignment workflow, deduplication, multiple opportunities per contact |
 | Preparation | Deterministic personal outline; editable slides; notes; explicit review; presentation; browser print/PDF | Automatic recommendations, licensed product catalogue integration, verified quote engine, public share links |
@@ -125,6 +125,18 @@ This version does not analyse facial expressions, infer emotions, recognise iden
 
 Before collecting real customer recordings at scale, complete the original plan's agreed launch gates: jurisdiction and recording notices, retention/export/deletion controls, account revocation, access tests on the actual hosting boundary, backups/restore, product-material governance and a mobile capture pilot. This prototype does not claim those production controls are finished.
 
+### The standalone server
+
+The same application also builds as a plain Node.js server for a Linux machine (`pnpm build:standalone`, or the `Dockerfile`); [self-hosting.md](self-hosting.md) is the operator's guide. The build swaps the hosting boundary and nothing else:
+
+- **Database.** `standalone/sqlite-d1.ts` implements the subset of the D1 API the application uses on Node's built-in SQLite, in one file in the data directory, with write-ahead logging and foreign keys on. The checked-in migrations are bundled into the build and applied at start, each in a transaction, and recorded in a `_migrations` table.
+- **Files.** `standalone/disk-bucket.ts` implements the R2 subset on a folder. Keys are confined to that folder, and a file appears under its key only once it is completely written.
+- **Identity.** The module that reads the host's identity headers is replaced at build time by one that returns nobody, so identity comes only from the server's own session cookie. `standalone/accounts.ts` holds the accounts: scrypt password hashes, hashed session tokens with a 30-day idle and 90-day absolute limit, a setup code for the first account, registration only through an invitation, in-memory throttling of wrong passwords, one-time password links and removal of access. Three tables (`accounts`, `sessions`, `password_resets`) hold them; they exist in the hosted database too and stay empty there.
+- **Address.** `SALES_STUDIO_URL` fixes the address used for the origin check, for links and for the cookie's `Secure` flag, so the server does not depend on forwarded headers.
+- **One workspace per server.** Accounts are created only by invitation into the first account's workspace.
+
+Not built for the standalone server: email delivery, two-step sign-in, SSO, more than one server process, and deleting a member together with their records.
+
 ## 7. Validation
 
 Run `pnpm typecheck`, `pnpm test`, and the supported Sites production build. The tests execute the actual route code against in-memory SQLite with the checked-in migration; only identity transport, D1 API wrappers and R2 objects are adapted for the test environment.
@@ -132,6 +144,8 @@ Run `pnpm typecheck`, `pnpm test`, and the supported Sites production build. The
 The suite covers unauthenticated rejection, stable workspace creation, clearly labelled examples, stale-write prevention, Origin rejection, cross-workspace and cross-adviser isolation, invitation email/role/redemption, manager visibility, guided-outline review/edit lifecycle, unsafe source URLs, consent, live-meeting linkage, idempotent media parts, incomplete upload rejection, byte-range playback, checklist limitations, transcript invalidation, withdrawal and deletion, screenshot evidence, do-not-contact, confirmed customer conversion, and example cleanup.
 
 The production build, TypeScript check, and all 13 route scenarios (14 test results including the parent suite) passed during implementation. The route test suite is part of the repository. No real OpenAI request, device camera/microphone session, cloud-browser visual test, or multi-account hosting-access test is represented as completed. Browser/OS capture support must be checked with the intended phones before a pilot; an upload or transcript-only path remains available.
+
+The standalone server has its own suite, `tests/standalone.test.mjs` (25 tests), which runs the storage adapters, the accounts and the same route handlers on a real SQLite file and a real folder: the setup code and single first account, sign-in, throttling, session expiry, invitations, password change, password links, removal of access, simultaneous requests for the same one-time action, forged identity headers, the origin check and cookie behind an HTTPS address, recording upload and range playback from disk, and the admin command. In addition the built server was driven in a browser (first account, invitation, adviser isolation, sign-out, password links, removal of access, an upload read back from disk, phone width), restarted on the same data directory, run behind a TLS-terminating proxy, and run from the Docker image and both Compose files, including a backup and restore. Certificate issuance by Caddy for a public domain, the systemd unit and an arm64 server were not tested.
 
 ## 8. Next small increments
 
