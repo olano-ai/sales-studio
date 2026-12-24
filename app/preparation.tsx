@@ -2,7 +2,6 @@
 import { useState } from "react";
 import {
   NotebookPen,
-  Plus,
   ChevronLeft,
   ChevronRight,
   Check,
@@ -24,7 +23,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Picker, Field, Busy, Badge, Empty, type Mutate } from "./ui";
+import { Picker, Field, Busy, Badge, type Mutate } from "./ui";
 import type { State, Lead, Prep, Product, Slide } from "@/lib/types";
 export default function Preparation({
   state,
@@ -60,7 +59,7 @@ export default function Preparation({
   async function generate(ai = false) {
     setBusy(true);
     try {
-      const p = await mutate(
+      const p = await mutate<Prep>(
         { action: "prepare", leadId, goal, productIds },
         ai,
       );

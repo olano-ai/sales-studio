@@ -118,6 +118,11 @@ export type Session = Base & {
     date: string;
   }[];
 };
+export type Evidence = {
+  id: string;
+  key: string;
+  mime: string;
+};
 export type Task = Base & {
   kind: "task";
   leadId: string;
@@ -128,6 +133,7 @@ export type Task = Base & {
   context: string;
   draft: string;
   sentAt: string;
+  evidence?: Evidence[];
 };
 export type Product = Base & {
   kind: "product";
@@ -138,6 +144,8 @@ export type Product = Base & {
   reviewed: boolean;
 };
 export type RecordItem = Lead | Prep | Session | Task | Product;
+export type Kind = RecordItem["kind"];
+export type RecordOf<K extends Kind> = Extract<RecordItem, { kind: K }>;
 export type State = {
   user: Member;
   workspace: {

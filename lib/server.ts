@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { cookies } from "next/headers";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
-import type { Member, RecordItem, Session } from "./types";
+import type { Kind, Member, RecordItem, RecordOf } from "./types";
 import { assessTranscript } from "./coaching";
 export class HttpError extends Error {
   constructor(
@@ -115,7 +115,16 @@ export function manager(c: Context) {
   if (!isManager(c))
     throw new HttpError(403, "This action is available to your team manager.");
 }
-export function hydrate(row: any): RecordItem {
+type RecordRow = {
+  id: string;
+  member_id: string;
+  kind: Kind;
+  data: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+export function hydrate(row: RecordRow): RecordItem {
   return {
     ...JSON.parse(row.data),
     id: row.id,
@@ -126,15 +135,21 @@ export function hydrate(row: any): RecordItem {
     kind: row.kind,
   };
 }
+export function record<K extends Kind>(
+  c: Context,
+  recordId: string,
+  kind: K,
+): Promise<RecordOf<K>>;
+export function record(c: Context, recordId: string): Promise<RecordItem>;
 export async function record(
   c: Context,
   recordId: string,
-  kind?: string,
-): Promise<any> {
+  kind?: Kind,
+): Promise<RecordItem> {
   const row = await c.db
     .prepare("SELECT * FROM records WHERE id = ? AND workspace_id = ?")
     .bind(recordId, c.workspace.id)
-    .first<any>();
+    .first<RecordRow>();
   if (
     !row ||
     (kind && row.kind !== kind) ||
@@ -152,8 +167,8 @@ export function event(c: Context, action: string, recordId: string) {
 }
 export async function createRecord(
   c: Context,
-  kind: string,
-  data: any,
+  kind: Kind,
+  data: Record<string, unknown>,
   owner = c.user.id,
   recordId = id(),
 ) {
@@ -185,12 +200,16 @@ export async function createRecord(
 }
 export async function updateRecord(
   c: Context,
-  old: any,
-  updates: any,
+  old: RecordItem,
+  updates: Record<string, unknown>,
   expected?: number,
 ) {
   const revision = expected ?? old.revision;
-  const { id: rid, memberId, createdAt, updatedAt, revision: _, ...data } = old;
+  const rid = old.id;
+  // These live in the row's own columns, not in its JSON document.
+  const data: Record<string, unknown> = { ...old };
+  for (const column of ["id", "memberId", "createdAt", "updatedAt", "revision"])
+    delete data[column];
   const result = await c.db.batch([
     c.db
       .prepare(
@@ -220,17 +239,17 @@ export async function allRecords(c: Context) {
           "SELECT * FROM records WHERE workspace_id = ? ORDER BY created_at DESC",
         )
         .bind(c.workspace.id)
-        .all()
+        .all<RecordRow>()
     : await c.db
         .prepare(
           "SELECT * FROM records WHERE workspace_id = ? AND (member_id = ? OR kind = 'product') ORDER BY created_at DESC",
         )
         .bind(c.workspace.id, c.user.id)
-        .all();
+        .all<RecordRow>();
   return rows.results.map(hydrate);
 }
 export function aiKey() {
-  return (env as any).OPENAI_API_KEY as string | undefined;
+  return env.OPENAI_API_KEY;
 }
 export function responseError(error: unknown) {
   if (error instanceof HttpError)
@@ -264,8 +283,8 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
   ];
   const add = (
     key: string,
-    kind: string,
-    data: any,
+    kind: Kind,
+    data: Record<string, unknown>,
     owner = mid,
     date = time,
   ) =>
