@@ -33,10 +33,11 @@ The AI actions are optional. To try them, copy `.dev.vars.example` to
 
 ## Checks
 
-Run these before you open a pull request. CI runs the same four.
+Run these before you open a pull request. CI runs the same five.
 
 ```bash
 pnpm format:check
+pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
@@ -44,10 +45,10 @@ pnpm build
 
 `pnpm format` rewrites files with Prettier.
 
-`pnpm lint` also exists, but it reports errors in the code as it stands today
-(mostly `any` types), so CI does not run it yet. Please do not add new lint
-errors in the code you touch; a pull request that cleans existing ones up is
-welcome.
+`pnpm lint` runs ESLint. Fix what it reports in the code rather than switching
+the rule off. Where a rule is genuinely wrong for one line, disable it for that
+line only, with a one-line reason above it, and list the suppression in the
+pull request.
 
 ## Project layout
 

@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `pnpm format:check`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass locally
+- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass locally
 - [ ] Tests cover the change (or the description explains why none are needed)
 - [ ] Changes to access, workspace isolation or limits have a test that fails without them
 - [ ] `README.md` and `docs/10-mvp-implementation.md` are updated if behaviour, limits or configuration changed
