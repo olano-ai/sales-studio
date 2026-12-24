@@ -712,7 +712,7 @@ export default function Recording({
                 playsInline
                 muted={recording}
                 controls={!recording && !!preview}
-                src={!recording ? preview : undefined}
+                src={!recording && preview ? preview : undefined}
                 className={recording || preview ? "" : "hidden"}
               />
               {!recording && !preview && (

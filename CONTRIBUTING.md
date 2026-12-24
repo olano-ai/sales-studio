@@ -157,15 +157,23 @@ need one.
 
 ## Dependencies
 
-- **The hosting toolchain moves only with a test publish.** `vinext`,
-  `@vitejs/plugin-rsc`, `wrangler`, `@cloudflare/vite-plugin` and
-  `@cloudflare/workers-types` are pinned to exact versions, because they
-  produce the Worker that Sites runs. They are ahead of the ChatGPT Sites
-  starter, which still ships `vinext` 1.0.0-beta.5, `wrangler` 4.92.0 and
-  `@cloudflare/vite-plugin` 1.37.1. Move them when the starter moves, or after
-  a test publish on Sites, not because a newer release exists. `vite.config.ts`
-  states the Worker's `compatibility_date`, so a tooling upgrade does not move
-  it by accident.
+- **The build toolchain is pinned.** `vinext`, `@vitejs/plugin-rsc`,
+  `wrangler`, `@cloudflare/vite-plugin` and `@cloudflare/workers-types` are
+  pinned to exact versions, because they produce the Worker that Sites runs,
+  and `vinext` builds the standalone server too. They are ahead of the ChatGPT
+  Sites starter, which still ships `vinext` 1.0.0-beta.5, `wrangler` 4.92.0 and
+  `@cloudflare/vite-plugin` 1.37.1. An upgrade has to pass the checks above for
+  both builds; CI builds both and starts the standalone server. Nothing in CI
+  publishes to Sites, so do a test publish there before you rely on a new
+  toolchain on that host. `vite.config.ts` states the Worker's
+  `compatibility_date`, so a tooling upgrade does not move it by accident.
+- **React and the framework move together.** `vinext` requires a matching
+  `react`, `react-dom` and `react-server-dom-webpack`, and `next` goes with
+  `eslint-config-next`. Dependabot keeps them in one `framework` group in
+  `.github/dependabot.yml` for that reason. Version 2 of
+  `@cloudflare/vite-plugin` is ignored there: it replaces the Wrangler
+  configuration and the build output this project and its host read, so it
+  needs a planned migration.
 - **New releases wait seven days.** `minimumReleaseAge` in
   `pnpm-workspace.yaml` makes pnpm refuse a version published less than a week
   ago, including one that is already in the lockfile. Pick an older version
