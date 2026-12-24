@@ -16,7 +16,11 @@ import {
   checkOrigin,
   seedExamples,
   bucket,
+  publicOrigin,
+  secureCookie,
+  type Context,
 } from "@/lib/server";
+import { accounts } from "@/lib/identity";
 import {
   prepareMeeting,
   assessTranscript,
@@ -136,7 +140,9 @@ type StudioRequest =
   | { action: "settings"; name?: unknown }
   | { action: "remove_examples" | "load_examples" }
   | { action: "invite"; email?: unknown; role?: unknown }
-  | { action: "join"; token?: unknown };
+  | { action: "join"; token?: unknown }
+  | { action: "reset_link"; memberId?: unknown }
+  | { action: "remove_access"; memberId?: unknown };
 type InvitationRow = {
   token_hash: string;
   workspace_id: string;
@@ -145,6 +151,54 @@ type InvitationRow = {
   expires_at: string;
   used_by: string | null;
 };
+async function ownsWorkspace(c: Context) {
+  const workspace = await c.db
+    .prepare("SELECT owner_id FROM workspaces WHERE id = ?")
+    .bind(c.workspace.id)
+    .first<{ owner_id: string }>();
+  return workspace?.owner_id === c.identity.userId;
+}
+/**
+ * The teammate an account action is about. These actions exist only where
+ * Sales Studio manages the passwords, and only for the workspace owner
+ * acting on somebody else.
+ */
+async function teammate(c: Context, memberId: unknown) {
+  const builtIn = accounts();
+  if (!builtIn)
+    throw new HttpError(404, "This server does not manage passwords.");
+  if (!(await ownsWorkspace(c)))
+    throw new HttpError(
+      403,
+      "Only the workspace owner can manage a teammate's sign-in.",
+    );
+  const member = await c.db
+    .prepare(
+      "SELECT id,user_id,email FROM members WHERE id = ? AND workspace_id = ? AND example = 0",
+    )
+    .bind(z.string().min(1).max(100).parse(memberId), c.workspace.id)
+    .first<{ id: string; user_id: string; email: string }>();
+  if (!member)
+    throw new HttpError(404, "That teammate is not in this workspace.");
+  if (member.user_id === c.identity.userId)
+    throw new HttpError(
+      422,
+      "This is for teammates. Your own password is under Your account in Settings.",
+    );
+  return { builtIn, member };
+}
+/** For the owner: the members of this workspace who cannot sign in. */
+async function membersWithoutAccess(c: Context) {
+  const ids = await accounts()!.withoutAccess();
+  if (!ids.length) return [];
+  const rows = await c.db
+    .prepare(
+      `SELECT id FROM members WHERE workspace_id = ? AND user_id IN (${ids.map(() => "?").join(",")})`,
+    )
+    .bind(c.workspace.id, ...ids)
+    .all<{ id: string }>();
+  return rows.results.map((row) => row.id);
+}
 export async function GET() {
   try {
     const c = await context();
@@ -154,12 +208,22 @@ export async function GET() {
       )
       .bind(c.workspace.id)
       .all();
+    const owner = accounts() ? await ownsWorkspace(c) : false;
     return safe({
       user: c.user,
       workspace: c.workspace,
       members: members.results,
       records: await allRecords(c),
       aiEnabled: !!aiKey(),
+      // Present only where Sales Studio signs people in itself.
+      account: accounts()
+        ? {
+            email: c.identity.email,
+            name: c.identity.displayName,
+            owner,
+            noAccess: owner ? await membersWithoutAccess(c) : [],
+          }
+        : null,
     });
   } catch (e) {
     return responseError(e);
@@ -605,7 +669,7 @@ export async function POST(request: Request) {
           )
           .run();
         result = {
-          inviteUrl: `${new URL(request.url).origin}/?invite=${token}`,
+          inviteUrl: `${publicOrigin(request)}/?invite=${token}`,
           email,
         };
         break;
@@ -654,11 +718,34 @@ export async function POST(request: Request) {
           { joined: true },
           {
             headers: {
-              "Set-Cookie": `studio_workspace=${invitation.workspace_id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000`,
+              "Set-Cookie": `studio_workspace=${invitation.workspace_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secureCookie(request)}`,
               "Cache-Control": "no-store",
             },
           },
         );
+      }
+      case "reset_link": {
+        // A link that lets a teammate choose a new password. There is no
+        // email on a standalone server, so the owner passes the link on.
+        // Owner only: whoever holds the link can sign in as that teammate.
+        const { builtIn, member } = await teammate(c, b.memberId);
+        const { token } = await builtIn.createReset(member.user_id);
+        await event(c, "reset_link", member.id).run();
+        result = {
+          resetUrl: `${publicOrigin(request)}/?reset=${token}`,
+          email: member.email,
+        };
+        break;
+      }
+      case "remove_access": {
+        // Signs a teammate out everywhere and stops them signing in again,
+        // for example when they leave. Their leads and history stay in the
+        // workspace. A new password link gives the access back.
+        const { builtIn, member } = await teammate(c, b.memberId);
+        await builtIn.removeAccess(member.user_id);
+        await event(c, "remove_access", member.id).run();
+        result = { email: member.email };
+        break;
       }
       default:
         throw new HttpError(400, "Unknown action.");

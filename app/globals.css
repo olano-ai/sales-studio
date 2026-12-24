@@ -1935,6 +1935,24 @@ a {
   margin-top: 4px;
   overflow-wrap: anywhere;
 }
+/* The owner's sign-in controls for a teammate. On a narrow screen they move
+   to their own line under the name instead of pushing the row wider. */
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+@media (max-width: 767px) {
+  .member-row:has(.member-actions) {
+    flex-wrap: wrap;
+  }
+  .member-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-left: 36px;
+  }
+}
 .product-row > svg {
   color: #a2bc87;
 }
@@ -2030,6 +2048,101 @@ a {
 .loading-screen > svg {
   color: #c78c5e;
   margin-top: 35px;
+}
+/* Sign-in screens of the standalone server (app/account-gate.tsx). */
+.account-gate {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  gap: 20px;
+}
+.account-gate .eyebrow {
+  margin-top: -10px;
+}
+.account-card {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px;
+  background: white;
+}
+.account-card h1 {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.account-intro {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.account-notice {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #e3d5c7;
+  background: #fff8f0;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #7a5a3c;
+}
+.account-card .field {
+  margin: 16px 0;
+}
+.account-card .field small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.account-card input[readonly] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.account-show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 16px;
+  font-size: 13px;
+  color: #5f6954;
+  cursor: pointer;
+}
+.account-show input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.account-error {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdecec;
+  color: #a1161d;
+  font-size: 13px;
+}
+.account-submit {
+  width: 100%;
+}
+.account-foot {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.account-foot button {
+  color: var(--sidebar-accent-foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 12px;
 }
 /* A consistent neutral text tone keeps small labels readable on the flat surfaces. */
 .helper-text,

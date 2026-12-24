@@ -97,3 +97,38 @@ export const audit = sqliteTable(
   },
   (t) => [index("audit_workspace").on(t.workspaceId, t.createdAt)],
 );
+
+// Built-in accounts. Only the standalone server reads or writes these three
+// tables (standalone/accounts.ts). A deployment whose host signs people in
+// has them too, and leaves them empty.
+export const accounts = sqliteTable("accounts", {
+  id: text("id").primaryKey(),
+  // Stored lower-case; the unique index is what makes an address one account.
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: text("created_at").notNull(),
+  passwordChangedAt: text("password_changed_at").notNull(),
+});
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    // SHA-256 of the cookie value, so a copy of the database signs nobody in.
+    tokenHash: text("token_hash").primaryKey(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    createdAt: text("created_at").notNull(),
+    lastSeenAt: text("last_seen_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (t) => [index("sessions_account").on(t.accountId)],
+);
+export const passwordResets = sqliteTable("password_resets", {
+  tokenHash: text("token_hash").primaryKey(),
+  accountId: text("account_id")
+    .notNull()
+    .references(() => accounts.id),
+  expiresAt: text("expires_at").notNull(),
+  usedAt: text("used_at"),
+});
