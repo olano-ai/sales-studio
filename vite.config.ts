@@ -15,6 +15,12 @@ const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
   main: "vinext/server/fetch-handler",
+  // Both values are what the build produced before @cloudflare/vite-plugin
+  // 1.72: the plugin used to default the date to the bundled workerd's and did
+  // not emit Worker source maps. Stating them keeps the deployed artifact the
+  // same across tooling upgrades. Move the date on purpose, and test a publish.
+  compatibility_date: "2026-05-15",
+  upload_source_maps: false,
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [
