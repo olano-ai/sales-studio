@@ -19,3 +19,13 @@ verifyDepsBeforeRun: false
 optimisticRepeatInstall: false
 overrides:
   miniflare>sharp: 0.35.6
+  # Security patches for indirect dependencies whose parents pin a vulnerable
+  # version or would not move to a fixed one by themselves. Each entry can go
+  # once the parent depends on a fixed version itself; `pnpm audit` and
+  # `pnpm why <package>` show whether it still does anything.
+  satori>fflate: 0.7.5
+  browserslist@<4.28.7: ^4.28.7
+  fast-uri@<3.1.9: ^3.1.9
+  terser@<5.51.3: ^5.51.3
+  brace-expansion@>=5.0.0 <5.0.12: ^5.0.12
+  "@esbuild-kit/core-utils>esbuild": 0.25.12

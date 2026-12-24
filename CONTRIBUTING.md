@@ -108,6 +108,33 @@ A change to a route, a permission or a limit needs a test that would fail
 without it. Changes to isolation between workspaces or between advisers always
 need one.
 
+## Dependencies
+
+- **The hosting toolchain moves only with a test publish.** `vinext`,
+  `@vitejs/plugin-rsc`, `wrangler`, `@cloudflare/vite-plugin` and
+  `@cloudflare/workers-types` are pinned to exact versions, because they
+  produce the Worker that Sites runs. They are ahead of the ChatGPT Sites
+  starter, which still ships `vinext` 1.0.0-beta.5, `wrangler` 4.92.0 and
+  `@cloudflare/vite-plugin` 1.37.1. Move them when the starter moves, or after
+  a test publish on Sites, not because a newer release exists. `vite.config.ts`
+  states the Worker's `compatibility_date`, so a tooling upgrade does not move
+  it by accident.
+- **New releases wait seven days.** `minimumReleaseAge` in
+  `pnpm-workspace.yaml` makes pnpm refuse a version published less than a week
+  ago, including one that is already in the lockfile. Pick an older version
+  instead of lowering it. Dependabot waits the same seven days.
+- **Security patches under a pinned package go in `overrides`** in
+  `pnpm-workspace.yaml`, with the reason next to them. Remove an entry once the
+  parent package depends on a fixed version itself (`pnpm why <package>` shows
+  whether it still does anything).
+- **After any dependency change** run the four checks, `pnpm audit`, and
+  `pnpm licenses list`, and start the app once (`pnpm dev`): the tests replace
+  the hosting boundary, so they cannot tell you that the local D1 and R2
+  emulation still works. Update the review date in `THIRD_PARTY_NOTICES.md` if
+  the set of licences changed.
+
+As of 2026-12-24 `pnpm audit` and `pnpm audit --prod` both report nothing.
+
 ## Pull requests
 
 - Keep a pull request to one change, and say what you verified and how.
