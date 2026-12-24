@@ -21,24 +21,60 @@ credentials in a report; a description and a synthetic reproduction are enough.
 
 ## How the application decides who you are
 
-Read this before deploying the application anywhere.
+Read this before deploying the application anywhere. There are two builds, and
+they answer this question differently. Which one you have is fixed at build
+time.
 
-Sales Studio has no sign-in of its own. It reads the signed-in person from
-request headers that the hosting layer sets:
+### The standalone server
+
+Built with `pnpm build:standalone` or the `Dockerfile`; see
+[docs/self-hosting.md](docs/self-hosting.md). It signs people in itself.
+
+- **Accounts.** An email address and a password of at least 12 characters.
+  Passwords are stored as salted scrypt hashes (N=32768, r=8, p=3), never in
+  readable form.
+- **Sessions.** Signing in sets a random token in a cookie that scripts cannot
+  read (`HttpOnly`, `SameSite=Lax`, and `Secure` when the configured address
+  is HTTPS). The database stores only a hash of the token. A session ends
+  after 30 days without use, after 90 days in any case, on sign-out, and when
+  the password is changed or reset from elsewhere.
+- **The first account** can be created only with the setup code that the
+  server prints in its own log, so reaching a new server first is not enough.
+  It can be created once.
+- **Every other account** is created through an invitation link from a
+  manager. There is no open sign-up.
+- **Guessing.** Ten wrong passwords for an address pause sign-in for that
+  address for 15 minutes. The answer to a wrong password is the same whether
+  or not the address has an account.
+- **Password links.** There is no email. The workspace owner, or whoever
+  operates the server from its command line, makes a one-time link that
+  expires in 24 hours and passes it on. The owner can also remove a
+  teammate's access, which ends their sessions and stops them signing in.
+- **The identity headers below are ignored.** The code that reads them is not
+  part of this build.
+
+What this build does not have: two-step sign-in, single sign-on, email
+verification, and a lockout that survives a restart (the count of wrong
+passwords is kept in memory).
+
+### The hosted build
+
+Built with `pnpm build` for ChatGPT Sites. It has no sign-in of its own. It
+reads the signed-in person from request headers that the hosting layer sets:
 
 - `oai-authenticated-user-id`
 - `oai-authenticated-user-email`
 - `oai-authenticated-user-full-name`
 
-The server trusts these headers completely. It was built for ChatGPT Sites,
-which signs people in and adds the headers before a request reaches the
-application.
+The server trusts these headers completely. Sites signs people in and adds the
+headers before a request reaches the application.
 
 **If you run the built Worker anywhere else, anyone who can reach it can send
 those headers themselves and act as any user, in any workspace.** Do not expose
-it directly to the internet. A deployment outside ChatGPT Sites needs a layer in
-front of it that authenticates every request, removes any `oai-authenticated-user-*`
-header the client sent, and then sets the headers from the identity it verified.
+it directly to the internet. To run Sales Studio outside ChatGPT Sites, use the
+standalone server. A Worker deployment elsewhere needs a layer in front of it
+that authenticates every request, removes any `oai-authenticated-user-*` header
+the client sent, and then sets the headers from the identity it verified.
 
 For local development the bundled Vite plugin does exactly that for one
 simulated user, on loopback addresses only (`build/sites-vite-plugin.ts`). It
@@ -66,6 +102,8 @@ is not part of a production build.
   the output is validated before it is saved.
 
 `tests/mvp.test.mjs` runs the real route handlers and covers these boundaries.
+`tests/standalone.test.mjs` does the same for the standalone server's storage
+and accounts.
 
 ## What you are responsible for when you deploy it
 
@@ -81,10 +119,24 @@ figures, meeting recordings, transcripts and screenshots of conversations.
   OpenAI under your API account and its data terms: the recording for
   transcription, the transcript for coaching, the lead's profile for a meeting
   outline, and the lead's first name with the follow-up context for a draft.
-- Keep `OPENAI_API_KEY` in the host's secret store or in a local `.dev.vars`
-  file. Never commit it.
-- Review who can open the site. Team membership inside the application and the
-  hosting platform's own sharing settings are two separate gates.
+- Keep `OPENAI_API_KEY` in the host's secret store, in the server's `.env`
+  file, or in a local `.dev.vars` file. Never commit it.
+- On ChatGPT Sites, review who can open the site. Team membership inside the
+  application and the hosting platform's own sharing settings are two separate
+  gates.
+
+On a standalone server you are also the host:
+
+- Serve it over HTTPS for anything beyond a private network, and set
+  `SALES_STUDIO_URL`. Over plain HTTP, passwords and session cookies can be
+  read by anyone on the path.
+- Whoever can read the data directory can read every record, recording and
+  password hash, and whoever can run the admin command can sign in as anyone.
+  Restrict access to the server, and protect backups the same way.
+- Remove a person's access in Settings when they leave. Nothing does it for
+  you.
+- Keep the server, Docker and Node.js updated, and pull new versions of Sales
+  Studio yourself.
 
 [docs/06-security-and-privacy.md](docs/06-security-and-privacy.md) is the longer
 plan, and [docs/10-mvp-implementation.md](docs/10-mvp-implementation.md) lists
@@ -96,5 +148,6 @@ what this version implements and what it does not. Neither is legal advice.
   those to the vendor.
 - Problems that need an attacker to already control the host, its secrets or a
   signed-in manager account.
-- A deployment that exposes the Worker without the identity layer described
-  above.
+- A deployment that exposes the hosted Worker without the identity layer
+  described above.
+- A standalone server reached over plain HTTP across an untrusted network.

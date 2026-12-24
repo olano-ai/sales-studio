@@ -155,6 +155,17 @@ export type State = {
   members: Member[];
   records: RecordItem[];
   aiEnabled: boolean;
+  /**
+   * The signed-in account, on a server where Sales Studio signs people in
+   * itself. Null where the host does that.
+   */
+  account: {
+    email: string;
+    name: string;
+    owner: boolean;
+    /** For the owner: ids of the members whose access has been removed. */
+    noAccess: string[];
+  } | null;
 };
 export const STAGES = [
   "New",

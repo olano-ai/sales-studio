@@ -10,6 +10,8 @@ import {
   Trash2,
   ArrowUpRight,
   ShieldCheck,
+  LogOut,
+  KeyRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +43,8 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { Field, Picker, Busy, Badge, Empty, Confirm, type Mutate } from "./ui";
+import { accountRequest } from "./account-gate";
+import { PASSWORD_MIN } from "@/lib/accounts";
 import {
   initials,
   type State,
@@ -372,6 +376,10 @@ export function WorkspaceSettings({
     [email, setEmail] = useState(""),
     [role, setRole] = useState("adviser"),
     [inviteUrl, setInviteUrl] = useState(""),
+    [passwordOpen, setPasswordOpen] = useState(false),
+    [passwords, setPasswords] = useState({ current: "", next: "" }),
+    [passwordError, setPasswordError] = useState(""),
+    [resetLink, setResetLink] = useState({ name: "", url: "" }),
     [product, setProduct] = useState(false),
     [form, setForm] = useState({
       title: "",
@@ -420,7 +428,8 @@ export function WorkspaceSettings({
           <div className="setting-note">
             <ShieldCheck size={17} />
             <p>
-              Signed in with ChatGPT as <strong>{state.user.email}</strong>.{" "}
+              {state.account ? "Signed in as " : "Signed in with ChatGPT as "}
+              <strong>{state.user.email}</strong>.{" "}
               {manager
                 ? "You manage this workspace."
                 : "You see your own leads and sessions."}
@@ -457,6 +466,54 @@ export function WorkspaceSettings({
             emotions, product suitability, or employment performance.
           </p>
         </section>
+        {state.account && (
+          <section className="panel">
+            <div className="section-heading">
+              <h2>Your account</h2>
+              <KeyRound size={18} />
+            </div>
+            <div className="member-row">
+              <span className="avatar">{initials(state.account.name)}</span>
+              <div>
+                <strong>{state.account.name}</strong>
+                <small>{state.account.email}</small>
+              </div>
+              {state.account.owner && <Badge>owner</Badge>}
+            </div>
+            <div className="account-actions">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPasswords({ current: "", next: "" });
+                  setPasswordError("");
+                  setPasswordOpen(true);
+                }}
+              >
+                Change password
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  void accountRequest({ action: "sign_out" })
+                    // A full reload, so nothing of the signed-out account's data
+                    // stays in the page.
+                    .then(() => location.reload())
+                    .catch((e) => toast.error(e.message))
+                }
+              >
+                <LogOut size={14} />
+                Sign out
+              </Button>
+            </div>
+            <p className="helper-text">
+              {state.account.owner
+                ? "You created this workspace. If you forget your password, whoever runs this server can make you a new sign-in link from its command line."
+                : "If you forget your password, ask your workspace owner for a reset link."}
+            </p>
+          </section>
+        )}
         <section className="panel">
           <div className="section-heading">
             <h2>Team members</h2>
@@ -482,11 +539,56 @@ export function WorkspaceSettings({
                 <small>{m.example ? "Fictional example" : m.email}</small>
               </div>
               <Badge>{m.role}</Badge>
+              {state.account?.noAccess.includes(m.id) && (
+                <Badge tone="orange">No access</Badge>
+              )}
+              {state.account?.owner && !m.example && m.id !== state.user.id && (
+                <span className="member-actions">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void run<{ resetUrl: string }>({
+                        action: "reset_link",
+                        memberId: m.id,
+                      })
+                        .then((r) =>
+                          setResetLink({ name: m.name, url: r.resetUrl }),
+                        )
+                        .catch(() => {})
+                    }
+                  >
+                    {state.account.noAccess.includes(m.id)
+                      ? "Give access again"
+                      : "Reset password"}
+                  </Button>
+                  {!state.account.noAccess.includes(m.id) && (
+                    <Confirm
+                      title={`Remove ${m.name}'s access?`}
+                      description={`${m.name} is signed out everywhere and can no longer sign in. Their leads, sessions and follow-ups stay in the workspace. You can give access back later with a new password link.`}
+                      trigger={
+                        <Button size="sm" variant="ghost" disabled={busy}>
+                          Remove access
+                        </Button>
+                      }
+                      onConfirm={() =>
+                        void run({ action: "remove_access", memberId: m.id })
+                          .then(() =>
+                            toast.success(`${m.name} can no longer sign in.`),
+                          )
+                          .catch(() => {})
+                      }
+                    />
+                  )}
+                </span>
+              )}
             </div>
           ))}
           <p className="helper-text">
-            Invites are tied to an email address and expire after seven days. A
-            teammate also needs access to this private ChatGPT Site.
+            {state.account
+              ? "Invites are tied to an email address and expire after seven days. Send the link to your teammate; they choose their own password when they open it."
+              : "Invites are tied to an email address and expire after seven days. A teammate also needs access to this private ChatGPT Site."}
           </p>
         </section>
         <section className="panel">
@@ -586,9 +688,9 @@ export function WorkspaceSettings({
                 Copy invitation
               </Button>
               <p className="helper-text">
-                This grants workspace membership after they sign in with the
-                invited email. It does not change the Site&apos;s private
-                access.
+                {state.account
+                  ? "Whoever opens this link can create the account for the invited email, so send it to that person only. It works once."
+                  : "This grants workspace membership after they sign in with the invited email. It does not change the Site's private access."}
               </p>
             </>
           ) : (
@@ -630,6 +732,96 @@ export function WorkspaceSettings({
               </Busy>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change your password</DialogTitle>
+            <DialogDescription>
+              You stay signed in here and are signed out on your other devices.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setBusy(true);
+              setPasswordError("");
+              void accountRequest({ action: "change_password", ...passwords })
+                .then(() => {
+                  setPasswordOpen(false);
+                  toast.success("Your password was changed.");
+                })
+                .catch((error) => setPasswordError(error.message))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <Field label="Current password">
+              <Input
+                type="password"
+                autoComplete="current-password"
+                value={passwords.current}
+                onChange={(e) =>
+                  setPasswords((p) => ({ ...p, current: e.target.value }))
+                }
+                required
+              />
+            </Field>
+            <Field
+              label="New password"
+              hint={`At least ${PASSWORD_MIN} characters.`}
+            >
+              <Input
+                type="password"
+                autoComplete="new-password"
+                minLength={PASSWORD_MIN}
+                value={passwords.next}
+                onChange={(e) =>
+                  setPasswords((p) => ({ ...p, next: e.target.value }))
+                }
+                required
+              />
+            </Field>
+            {passwordError && (
+              <p className="account-error" role="alert">
+                {passwordError}
+              </p>
+            )}
+            <Button type="submit" disabled={busy}>
+              Change password
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!resetLink.url}
+        onOpenChange={(open) => !open && setResetLink({ name: "", url: "" })}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Password link for {resetLink.name}</DialogTitle>
+            <DialogDescription>
+              Send this link to {resetLink.name}. It lets them choose a new
+              password.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="invite-link">{resetLink.url}</div>
+          <Button
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(resetLink.url)
+                .then(() => toast.success("Password link copied."))
+                .catch(() => toast.error("Please select and copy the link."))
+            }
+          >
+            <Copy size={15} />
+            Copy link
+          </Button>
+          <p className="helper-text">
+            The link works once and expires in 24 hours. Whoever opens it can
+            sign in as {resetLink.name}, so send it to them only. A password
+            they already have keeps working until they use it.
+          </p>
         </DialogContent>
       </Dialog>
       <Dialog open={product} onOpenChange={setProduct}>

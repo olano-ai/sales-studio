@@ -80,6 +80,7 @@ const WorkspaceSettings = lazy(() =>
   import("./team-settings").then((m) => ({ default: m.WorkspaceSettings })),
 );
 import { Badge, Busy, Empty, Field, Picker, money, type Mutate } from "./ui";
+import { AccountGate } from "./account-gate";
 import {
   initials,
   STAGES,
@@ -122,20 +123,27 @@ export default function Studio() {
   const [state, setState] = useState<State | null>(null),
     [error, setError] = useState(""),
     [unauthorized, setUnauthorized] = useState(false),
+    // True where Sales Studio signs people in itself (a standalone server),
+    // as opposed to a host that does it.
+    [passwordSignIn, setPasswordSignIn] = useState(false),
     [view, setView] = useState<View>("today"),
     [destination, setDestination] = useState<Destination>({}),
     [leadForm, setLeadForm] = useState<Lead | "new" | null>(null),
     [detail, setDetail] = useState(""),
-    [invite, setInvite] = useState("");
+    [invite, setInvite] = useState(""),
+    [reset, setReset] = useState("");
   const recording = useRef(false);
   const refresh = useCallback(async () => {
     const response = await fetch("/api/studio", { cache: "no-store" });
-    const data: State & { error?: string } = await response.json();
+    const data: State & { error?: string; signIn?: string } =
+      await response.json();
     if (!response.ok) {
       setUnauthorized(response.status === 401);
+      setPasswordSignIn(data.signIn === "password");
       throw new Error(data.error || "Your workspace could not load.");
     }
     setState(data);
+    setUnauthorized(false);
     setError("");
     return data;
   }, []);
@@ -161,6 +169,7 @@ export default function Studio() {
         session: p.get("session") || "",
       });
       setInvite(p.get("invite") || "");
+      setReset(p.get("reset") || "");
     };
     read();
     window.addEventListener("popstate", read);
@@ -286,6 +295,29 @@ export default function Studio() {
         for (const tool of registrations) context.unregisterTool(tool.name);
     };
   }, [userId, go, mutate]);
+  // Sign-in screens, where Sales Studio signs people in itself. A password
+  // link is honoured whoever is signed in, since its holder may be on a
+  // device that still has an old session.
+  if (
+    (!state && unauthorized && passwordSignIn) ||
+    (reset && (passwordSignIn || state?.account))
+  )
+    return (
+      <AccountGate
+        invite={invite}
+        reset={reset}
+        onSignedIn={(used) => {
+          if (used) {
+            const u = new URL(location.href);
+            u.searchParams.delete(used);
+            history.replaceState(null, "", u);
+            if (used === "invite") setInvite("");
+            else setReset("");
+          }
+          void refresh().catch((e) => setError(e.message));
+        }}
+      />
+    );
   if (!state)
     return (
       <div className="loading-screen">

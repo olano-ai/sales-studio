@@ -1,16 +1,10 @@
 import { env } from "cloudflare:workers";
 import { cookies } from "next/headers";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
 import type { Kind, Member, RecordItem, RecordOf } from "./types";
 import { assessTranscript } from "./coaching";
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { HttpError } from "./errors";
+import { accounts, currentIdentity } from "./identity";
+export { HttpError };
 export function database() {
   if (!env.DB)
     throw new HttpError(
@@ -35,10 +29,29 @@ export async function hash(value: string) {
 }
 export const now = () => new Date().toISOString();
 export const id = () => crypto.randomUUID();
+/**
+ * The address people open the site at. The standalone server can be told it
+ * (SALES_STUDIO_URL), which it needs behind a reverse proxy; otherwise it is
+ * the address this request was made to.
+ */
+export function publicOrigin(request: Request) {
+  return env.PUBLIC_URL || new URL(request.url).origin;
+}
+/** `; Secure` for a cookie, when the site is served over HTTPS. */
+export function secureCookie(request: Request) {
+  return publicOrigin(request).startsWith("https:") ? "; Secure" : "";
+}
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin)
-    throw new HttpError(403, "Please make this change from Sales Studio.");
+  if (origin && origin !== publicOrigin(request))
+    throw new HttpError(
+      403,
+      env.PUBLIC_URL
+        ? `This server is set up for ${env.PUBLIC_URL}. Open Sales Studio at that address.`
+        : accounts()
+          ? "This request came from a different address than the server sees. If Sales Studio is behind a reverse proxy, set SALES_STUDIO_URL to the address people open."
+          : "Please make this change from Sales Studio.",
+    );
   if (request.headers.get("sec-fetch-site") === "cross-site")
     throw new HttpError(403, "Cross-site requests are not allowed.");
 }
@@ -56,12 +69,17 @@ export type Context = {
   };
 };
 export async function context(): Promise<Context> {
-  const identity = await getChatGPTUser();
-  if (!identity)
+  const identity = await currentIdentity();
+  if (!identity) {
+    if (accounts())
+      throw new HttpError(401, "Sign in to open your workspace.", {
+        signIn: "password",
+      });
     throw new HttpError(
       401,
       "Sign in with ChatGPT to open your private workspace.",
     );
+  }
   const db = database();
   const preferred = (await cookies()).get("studio_workspace")?.value;
   let user = preferred
@@ -254,7 +272,7 @@ export function aiKey() {
 export function responseError(error: unknown) {
   if (error instanceof HttpError)
     return Response.json(
-      { error: error.message },
+      { ...error.extra, error: error.message },
       { status: error.status, headers: { "Cache-Control": "no-store" } },
     );
   console.error(

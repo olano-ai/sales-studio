@@ -36,9 +36,37 @@ command (for example `X_LOCAL_EXPLORER=true pnpm dev`) when you want it.
 The AI actions are optional. To try them, copy `.dev.vars.example` to
 `.dev.vars`, add an OpenAI API key and restart `pnpm dev`.
 
+### The standalone server
+
+`pnpm dev` runs the hosted build. The standalone server, which has its own
+accounts and stores everything in a directory, has its own commands:
+
+```bash
+pnpm dev:standalone
+```
+
+It serves <http://localhost:3000>, keeps its database and uploads in `./data`
+(ignored by Git) and prints the setup code for the first account in the
+terminal. Delete `./data` to start over. Migrations are applied at start, so
+there is no migrate command for this build.
+
+```bash
+pnpm build:standalone
+```
+
+```bash
+pnpm start:standalone
+```
+
+build and run the production server. Both builds write to `dist/`, so build
+the one you are about to run. `vite.standalone.config.ts` is the whole
+difference between them: it swaps the hosting bindings for
+`standalone/bindings.ts` and leaves the host's identity headers out.
+
 ## Checks
 
-Run these before you open a pull request. CI runs the same five.
+Run these before you open a pull request. CI runs the same five, then builds
+the standalone server and starts it once.
 
 ```bash
 pnpm format:check
@@ -47,6 +75,9 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+A change under `standalone/`, to sign-in, or to the Docker files also needs
+`pnpm build:standalone` and a start of the result.
 
 `pnpm format` rewrites files with Prettier.
 
@@ -68,10 +99,17 @@ pull request.
 | `app/api/media/[id]/route.ts` | Chunked recording upload and range playback |
 | `app/api/evidence/[id]/route.ts` | Private screenshot upload and read |
 | `app/api/ai/route.ts` | Optional OpenAI calls, limits, consent and validation |
+| `app/api/account/route.ts` | Standalone only: setup, sign-in, registration, passwords |
+| `app/api/health/route.ts` | Whether the database answers, for the start script and Docker |
+| `app/account-gate.tsx` | Standalone only: the setup, sign-in, join and new-password screens |
 | `lib/server.ts` | Identity, workspace access, record ownership, audit |
+| `lib/identity.ts`, `lib/accounts.ts` | Who the request is from, in either build; the accounts contract |
+| `standalone/` | SQLite and disk storage, the accounts, the start and admin commands |
+| `Dockerfile`, `compose*.yaml`, `.env.example` | The standalone server as a container |
 | `lib/coaching.ts` | Guided preparation, the checklist review, the follow-up template |
 | `db/schema.ts`, `drizzle/` | Database schema and checked-in migrations |
 | `tests/mvp.test.mjs` | The real route handlers run against SQLite |
+| `tests/standalone.test.mjs` | The standalone storage, accounts and routes, on a real SQLite file and folder |
 | `components/ui/`, `vendor/` | shadcn/ui, vendored as published. Do not edit by hand |
 | `build/`, `scripts/` | Hosting plugin and starter scripts from the Sites tooling |
 | `docs/` | The product plan (01 to 09) and what this version implements (10) |
@@ -81,10 +119,13 @@ pull request.
 - **No real personal data, anywhere.** Not in issues, pull requests, tests,
   fixtures, screenshots or example data. Example people are fictional and
   labelled as examples in the interface.
-- **No authentication bypass.** The application trusts the identity headers its
-  host sets (see [SECURITY.md](SECURITY.md)). Do not add a flag, environment
-  variable or code path that skips that check, even "for local testing". The
-  tests have their own adapter for it.
+- **No authentication bypass.** The hosted build trusts the identity headers
+  its host sets, and the standalone server trusts its own session cookie and
+  nothing else (see [SECURITY.md](SECURITY.md)). Do not add a flag,
+  environment variable or code path that skips either check, even "for local
+  testing", and do not make the choice between them a run-time setting: it is
+  fixed at build time so that a standalone server cannot be talked into
+  believing a header. The tests have their own adapter for it.
 - **The server decides access.** Every route must check the workspace and the
   role itself. Hiding a control in the interface is not a permission check.
 - **Be honest about what is measured.** The checklist review matches phrases; it
@@ -104,6 +145,11 @@ pull request.
 `pnpm test` runs the real route handlers against an in-memory SQLite database
 built from the checked-in migrations. Only the hosting boundary is replaced:
 the identity headers, the D1 API and the R2 bucket.
+
+`tests/standalone.test.mjs` replaces less: it runs the same handlers on the
+standalone server's own storage and accounts, with a real SQLite file and a
+real folder in a temporary directory. A change to sign-in, sessions,
+invitations or password links needs a test there that would fail without it.
 
 A change to a route, a permission or a limit needs a test that would fail
 without it. Changes to isolation between workspaces or between advisers always

@@ -20,12 +20,15 @@
     "dev": "node scripts/run-framework.mjs dev",
     "build": "node scripts/run-framework.mjs build",
     "start": "node --import ./scripts/sites-env.mjs --import ./scripts/local-tooling-defaults.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
+    "dev:standalone": "vinext dev --config vite.standalone.config.ts --port 3000",
+    "build:standalone": "vinext build --config vite.standalone.config.ts",
+    "start:standalone": "node standalone/start.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "node scripts/migrate-local.mjs",
-    "test": "node --test tests/mvp.test.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.mjs\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
