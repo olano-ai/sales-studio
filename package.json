@@ -1,7 +1,17 @@
 {
   "name": "olano-sales-studio",
   "version": "0.1.0",
+  "description": "Open-source sales practice and follow-up workspace: manage leads, prepare a meeting, record or rehearse the conversation, review the transcript, and follow up with context.",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://github.com/olano-ai/sales-studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/olano-ai/sales-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/olano-ai/sales-studio/issues"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -14,6 +24,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "node scripts/migrate-local.mjs",
     "test": "node --test tests/mvp.test.mjs",
     "typecheck": "tsc --noEmit"
   },

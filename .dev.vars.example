@@ -1,0 +1,10 @@
+# Optional local secrets. Copy this file to `.dev.vars` (ignored by Git) and
+# restart `pnpm dev`. Without it the app runs with the built-in guided tools and
+# every AI action reports that AI is not connected.
+#
+# Calls are billed to this key's OpenAI account. Never commit a real key.
+OPENAI_API_KEY=
+
+# Optional. The chat model used for outlines, coaching and follow-up drafts.
+# Defaults to gpt-4.1-mini when unset. Transcription always uses whisper-1.
+# OPENAI_MODEL=gpt-4.1-mini

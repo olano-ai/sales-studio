@@ -1,0 +1,7 @@
+# Who is asked to review a pull request, by path. GitHub requests a review from
+# the owners of every file a pull request touches.
+#
+# Owners must be users or teams with write access. An owner that does not exist
+# makes the whole file inert without failing anything.
+
+*   @cchacons

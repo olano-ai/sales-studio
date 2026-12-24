@@ -1,0 +1,122 @@
+# Contributing
+
+Thanks for your interest in Sales Studio. It is an early prototype, so bug
+reports, documentation fixes and small focused pull requests are all welcome.
+For anything larger, open an issue first so we can agree on the direction before
+you spend time on it.
+
+## Getting started
+
+You need Node.js 22.13 or later. The pnpm version is pinned in `package.json`;
+Corepack installs it for you.
+
+```bash
+git clone https://github.com/olano-ai/sales-studio.git
+cd sales-studio
+corepack enable
+pnpm install --frozen-lockfile
+pnpm db:migrate:local
+pnpm dev
+```
+
+Open <http://localhost:5173> and choose **Sign in with ChatGPT**. Locally that
+signs you in as a simulated user, `seedy@sites.test`; no account is needed and
+nothing leaves your machine. The first sign-in creates a workspace with clearly
+labelled fictional examples.
+
+`pnpm db:migrate:local` creates the tables in the local database under
+`.wrangler/`. Run it again after you add a migration. To start from an empty
+database, stop the dev server, delete `.wrangler/` and run it again.
+
+The AI actions are optional. To try them, copy `.dev.vars.example` to
+`.dev.vars`, add an OpenAI API key and restart `pnpm dev`.
+
+## Checks
+
+Run these before you open a pull request. CI runs the same four.
+
+```bash
+pnpm format:check
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+`pnpm format` rewrites files with Prettier.
+
+`pnpm lint` also exists, but it reports errors in the code as it stands today
+(mostly `any` types), so CI does not run it yet. Please do not add new lint
+errors in the code you touch; a pull request that cleans existing ones up is
+welcome.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `app/studio.tsx` | Workspace shell, overview, leads, forms and history |
+| `app/preparation.tsx` | Guided outline, slide editor, presentation and print |
+| `app/recording.tsx` | Capture, upload, transcript, reviews and manager comments |
+| `app/followups.tsx` | Follow-up tasks, context, evidence and drafts |
+| `app/team-settings.tsx` | Progress, members, product notes and settings |
+| `app/api/studio/route.ts` | Validated workspace reads and changes |
+| `app/api/media/[id]/route.ts` | Chunked recording upload and range playback |
+| `app/api/evidence/[id]/route.ts` | Private screenshot upload and read |
+| `app/api/ai/route.ts` | Optional OpenAI calls, limits, consent and validation |
+| `lib/server.ts` | Identity, workspace access, record ownership, audit |
+| `lib/coaching.ts` | Guided preparation, the checklist review, the follow-up template |
+| `db/schema.ts`, `drizzle/` | Database schema and checked-in migrations |
+| `tests/mvp.test.mjs` | The real route handlers run against SQLite |
+| `components/ui/`, `vendor/` | shadcn/ui, vendored as published. Do not edit by hand |
+| `build/`, `scripts/` | Hosting plugin and starter scripts from the Sites tooling |
+| `docs/` | The product plan (01 to 09) and what this version implements (10) |
+
+## Rules that keep the project safe
+
+- **No real personal data, anywhere.** Not in issues, pull requests, tests,
+  fixtures, screenshots or example data. Example people are fictional and
+  labelled as examples in the interface.
+- **No authentication bypass.** The application trusts the identity headers its
+  host sets (see [SECURITY.md](SECURITY.md)). Do not add a flag, environment
+  variable or code path that skips that check, even "for local testing". The
+  tests have their own adapter for it.
+- **The server decides access.** Every route must check the workspace and the
+  role itself. Hiding a control in the interface is not a permission check.
+- **Be honest about what is measured.** The checklist review matches phrases; it
+  is not AI and not a measure of sales ability. Do not add scoring of faces,
+  emotions, buying intent or employee suitability, and do not generate insurance
+  prices, coverage claims or suitability advice.
+- **Nothing is sent on a person's behalf.** Drafts are for a human to review and
+  send. Outreach must keep respecting the do-not-contact setting.
+- **Schema changes go through migrations.** Edit `db/schema.ts`, run
+  `pnpm db:generate`, and commit the generated files in `drizzle/`. The
+  application never creates tables at request time.
+- **Never commit credentials.** Keys live in the host's secret store or in a
+  local `.dev.vars` file, which Git ignores.
+
+## Tests
+
+`pnpm test` runs the real route handlers against an in-memory SQLite database
+built from the checked-in migrations. Only the hosting boundary is replaced:
+the identity headers, the D1 API and the R2 bucket.
+
+A change to a route, a permission or a limit needs a test that would fail
+without it. Changes to isolation between workspaces or between advisers always
+need one.
+
+## Pull requests
+
+- Keep a pull request to one change, and say what you verified and how.
+- Update `README.md` and `docs/10-mvp-implementation.md` when behaviour, limits
+  or configuration change. Documents 01 to 09 are the long-term plan; change
+  them only when the plan itself changes.
+- Interface changes should be checked at a desktop width and a phone width.
+- By opening a pull request you confirm that you have the right to contribute
+  the code and that it is offered under the [MIT License](LICENSE).
+
+## Reporting bugs and security problems
+
+Use the issue templates for bugs and ideas. Report security problems privately,
+as described in [SECURITY.md](SECURITY.md).
+
+Everyone taking part is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).

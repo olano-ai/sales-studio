@@ -48,3 +48,4 @@ next-env.d.ts
 # Local compiler state and runtime secrets
 *.tsbuildinfo
 .dev.vars*
+!.dev.vars.example

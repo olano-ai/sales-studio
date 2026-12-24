@@ -1,0 +1,30 @@
+# Dependabot version updates. This file alone does not turn on Dependabot
+# alerts, security updates or secret scanning; enable those under Settings,
+# Code security.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One pull request a week for routine updates. Major updates stay on
+      # their own so a breaking one is easy to spot, and security releases
+      # arrive separately whatever the grouping.
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  # Actions are pinned to commit SHAs; this keeps the pins current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

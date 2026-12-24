@@ -1,52 +1,218 @@
 # Olano Sales Studio
 
-A working, private MVP for insurance sales teams: manage leads, prepare a meeting, practise or record a conversation, review the transcript, and follow up with context.
+[![CI](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-The interface uses Olano's orange, flat surfaces, and a responsive desktop/mobile layout. The initial workspace includes clearly labelled fictional examples that can be removed in Settings.
+A small workspace that helps a sales team get better at conversations and keep
+track of them: manage leads, prepare a meeting, practise or record the
+conversation, review the transcript, and follow up with context.
 
-## What works now
+It was built first for insurance advisers, so the example data and wording lean
+that way, but nothing in the loop is specific to one industry.
 
-- ChatGPT sign-in and private workspaces; manager/adviser permissions enforced by the server.
-- Persistent leads and customers, contact preferences, financial profile fields, meeting dates, and linked conversation history.
-- Personalised **guided** meeting outlines, editable slides, private speaking notes, review status, presentation view, and print/PDF export.
-- Camera/microphone recording and file uploads, linked to a lead and presentation; private playback with seeking, interrupted-upload retry, session notes, and deletion.
-- Transcript editing and a transparent **checklist rating**, suggestions, optional timed annotations when transcript segments exist, and manager feedback.
-- Follow-up tasks, editable message drafts, screenshot evidence, manual sent/completion logging, and do-not-contact enforcement.
-- Team activity and practice history, with example, checklist, and AI scores distinguished.
-- Optional server-side OpenAI integration for transcription, richer meeting outlines, and transcript coaching. These actions become available when the workspace connection is configured.
+> **Status: early prototype.** It works end to end and has tests, but it has
+> not been through a security audit or a production pilot. Read
+> [Deploying](#deploying) and [SECURITY.md](SECURITY.md) before you put real
+> customer data in it.
 
-## Deliberate prototype limits
+<p align="center">
+  <img src="docs/assets/overview.png" alt="The overview page: open leads, follow-ups to make, practice sessions, and shortcuts to prepare a meeting or start practising" width="820">
+</p>
 
-Automatic AI is **not connected by default**. The included reports labelled Example are fictional; a new checklist review uses phrase checks, not AI. Neither form of review analyses faces or infers emotions. No insurance quotes, suitability decisions, or claims of policy accuracy are generated.
+| Practice and meetings | Follow-ups |
+| --- | --- |
+| <img src="docs/assets/practice.png" alt="The practice page: session setup, consent checkboxes and the recording area" width="400"> | <img src="docs/assets/follow-ups.png" alt="The follow-ups page: a list of tasks due and the panel for reviewing context and drafting a message" width="400"> |
 
-Recording is foreground-only, limited to 20 minutes in the capture UI. Keep the page open while recording and uploading. Files are limited to 100MB (120MB combined video/audio server limit). Provider transcription accepts at most 12MB of the audio or uploaded file. Screenshots are stored as evidence; paste their relevant text for drafting. Native mobile apps, background recording, automatic WhatsApp/email sending, payments, and renewals are later work.
+The people in these screenshots are fictional examples that ship with the
+application and are labelled as examples in the interface.
 
-The hosted site starts owner-private. An app invitation does not grant access through the ChatGPT Site's outer sharing controls. See [the implementation guide](docs/10-mvp-implementation.md) before a team pilot.
+## What it does
 
-## Stack
+- **Leads and customers.** Profiles, contact preferences, stages, meeting
+  dates, search, and one linked history per person. A confirmed sale moves a
+  lead to Customers without losing that history.
+- **Meeting preparation.** A guided outline built from what you actually know
+  about the lead, editable slides, private speaking notes, a review step, a
+  presentation view, and print or PDF export.
+- **Practice and meetings.** Record with the camera and microphone or upload a
+  file, linked to a lead and a presentation. Private playback with seeking,
+  retry for interrupted uploads, session notes, and deletion.
+- **Review.** Edit the transcript, then get a transparent checklist rating with
+  suggestions. Managers can leave feedback on the same session.
+- **Follow-ups.** Tasks with dates, the context you want to remember,
+  screenshot evidence, editable message drafts, and a manual sent log that
+  respects a do-not-contact setting.
+- **Team and progress.** Activity and practice history per adviser, with
+  example, checklist and AI scores kept visibly apart.
+- **Workspaces and roles.** Each workspace is private. Managers see the whole
+  workspace, advisers see their own leads and work, and the server enforces
+  both. Invitations are bound to an email address, expire, and work once.
+- **Optional AI.** With an OpenAI API key configured on the server:
+  transcription, richer meeting outlines, transcript coaching, and follow-up
+  drafts. Without a key, everything else still works.
 
-React 19 + TypeScript, Vinext (Next.js App Router API on Vite), shadcn/ui, Tailwind CSS, Cloudflare D1 (managed SQLite), Drizzle migrations, and private R2 media storage. ChatGPT Sites provides the hosting and authenticated identity boundary. This is a smaller implementation than the long-term architecture in the original planning documents.
+## What it deliberately does not do
 
-## Development
+- It does not analyse faces, infer emotions, predict buying intent, or score
+  people for employment decisions.
+- It does not produce insurance quotes, coverage claims, or suitability advice.
+- It does not send anything on a person's behalf. Drafts are for a human to
+  review and send.
+- The checklist rating matches phrases. It is a coaching aid, not AI and not a
+  measure of ability.
 
-Use Node 22.13+ and the pnpm version pinned in `package.json`.
+Limits worth knowing before you try it:
 
-```sh
+- Recording runs in the foreground only and stops at 20 minutes. Keep the page
+  open while you record and upload.
+- Uploads are limited to 100 MB per file (120 MB for video and audio together).
+  Transcription accepts at most 12 MB of audio.
+- A workspace read returns every record the person may see. That suits a small
+  pilot, not a large CRM.
+- There are no native mobile apps, no background recording, no calendar or
+  messaging integrations, and no payments.
+
+[docs/10-mvp-implementation.md](docs/10-mvp-implementation.md) is the detailed
+account of what this version implements and what it leaves out.
+
+## Quick start
+
+You need Node.js 22.13 or later. The pnpm version is pinned in `package.json`,
+and Corepack (shipped with Node.js 22) installs it for you.
+
+```bash
+git clone https://github.com/olano-ai/sales-studio.git
+cd sales-studio
+corepack enable
 pnpm install --frozen-lockfile
+pnpm db:migrate:local
+pnpm dev
+```
+
+Open <http://localhost:5173> and choose **Sign in with ChatGPT**. On your own
+machine that signs you in as a simulated user (`seedy@sites.test`). No account
+is needed and nothing leaves your machine. The first sign-in creates a workspace
+filled with labelled fictional examples, which you can remove in Workspace
+settings.
+
+`pnpm db:migrate:local` creates the tables in a local SQLite database under
+`.wrangler/`. Run it again whenever a migration is added. To start over, stop
+the dev server and delete `.wrangler/`.
+
+### Optional: the AI actions
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+Put an OpenAI API key in `.dev.vars` and restart `pnpm dev`. The file is ignored
+by Git. Text actions default to `gpt-4.1-mini` (change it with `OPENAI_MODEL`)
+and transcription uses `whisper-1`. Calls are billed to your OpenAI account, and
+the server allows at most 30 AI requests per workspace per day.
+
+### Checks
+
+```bash
+pnpm format:check
 pnpm typecheck
 pnpm test
 pnpm build
 ```
 
-The project uses the Sites/Vinext starter and its build scripts. `pnpm dev` runs the framework locally; real authenticated requests require the supported Sites identity boundary. Do not add a production authentication bypass to simplify local testing. The API tests use a test-only adapter for D1, R2, and authenticated headers.
+`pnpm test` runs the real route handlers against an in-memory SQLite database
+built from the checked-in migrations.
 
-Change `db/schema.ts`, then run `pnpm db:generate` to generate schema migrations. The deployment package stages the checked-in `drizzle` migrations; the application never creates tables at request time. All runtime data stays outside Git.
+## Deploying
 
-For ChatGPT Sites, use the Sites build/package/publish workflow. Preserve `.openai/hosting.json` to update the same site. The SQLite and R2 binding names are `DB` and `BUCKET`. Optional secrets are `OPENAI_API_KEY` and `OPENAI_MODEL`; never commit credentials. Read the implementation guide for configuration and validation boundaries.
+### How sign-in works, and why it matters
+
+Sales Studio has **no sign-in of its own**. It trusts three request headers that
+its host sets after authenticating the person
+(`oai-authenticated-user-id`, `oai-authenticated-user-email` and
+`oai-authenticated-user-full-name`).
+
+That is safe only when every request reaches the application through a host that
+removes those headers from incoming requests and sets them itself. **If you
+expose the built Worker directly to the internet, anyone can send those headers
+and act as any user.** Do not do that.
+
+The development server (`pnpm dev`) strips those headers from browser requests
+and supplies the simulated user on your own machine only. The production preview
+(`pnpm start`) has no sign-in at all, so it is useful for checking that the
+build boots and little else.
+
+### ChatGPT Sites
+
+The project is built on the ChatGPT Sites starter, and Sites is the host it was
+developed on and tested against. Sites provides the hosting, the SQLite
+database, the object storage and the identity headers described above.
+
+- `.openai/hosting.json` names the two bindings the code expects: `DB` (SQLite)
+  and `BUCKET` (object storage).
+- That file also contains a `project_id`, which points at Olano's own hosted
+  project. **If you deploy your own copy, delete the `project_id` line first.**
+  Sites adds a new one when it creates your project.
+- The build copies the checked-in migrations in `drizzle/` into the deployment
+  package so the host can apply them. The application never creates tables at
+  request time.
+- The optional secrets are `OPENAI_API_KEY` and `OPENAI_MODEL`. Set them in the
+  host's secret store, never in the repository.
+- A newly published site is private to its owner. Inviting someone inside Sales
+  Studio does not give them access to the site itself; those are two separate
+  gates, and both have to be opened for a teammate to get in.
+
+See the [ChatGPT Sites documentation](https://learn.chatgpt.com/docs/sites) for
+the publishing workflow itself.
+
+### Anywhere else
+
+The build output is a Cloudflare Worker that uses D1 and R2, so it can run on
+your own Cloudflare account, but we have not done that and do not document it.
+If you try, you must put an authenticating proxy in front of the Worker that
+removes the three identity headers from every incoming request and sets them
+from a verified session. Treat that proxy as part of the application's security
+boundary.
+
+## Security and privacy
+
+This software stores personal data about leads and, if you use recording, audio
+and video of real people. If you run it for a team, you are responsible for
+recording consent, retention, access, and the law that applies where you work.
+The application gives you some of the controls (consent checkboxes, deletion,
+do-not-contact, roles) but it does not make a deployment compliant on its own.
+
+[SECURITY.md](SECURITY.md) explains how to report a vulnerability privately,
+what the application enforces, and what is left to the person deploying it.
+
+## How it is built
+
+React 19 and TypeScript on [Vinext](https://github.com/cloudflare/vinext) (the
+Next.js App Router API on Vite), [shadcn/ui](https://ui.shadcn.com) with
+Tailwind CSS 4, Cloudflare D1 (SQLite) through Drizzle migrations, and R2 for
+recordings and screenshots.
+
+| Path | Contents |
+| --- | --- |
+| `app/` | The pages and the four API routes (`studio`, `media`, `evidence`, `ai`) |
+| `lib/server.ts` | Identity, workspace access, record ownership, audit |
+| `lib/coaching.ts` | Guided preparation, the checklist review, the follow-up template |
+| `db/schema.ts`, `drizzle/` | Database schema and checked-in migrations |
+| `tests/mvp.test.mjs` | Route tests against SQLite |
+| `components/ui/`, `vendor/` | shadcn/ui, vendored as published |
+| `build/`, `scripts/` | Hosting plugin and starter scripts from the Sites tooling |
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the longer version of this table.
 
 ## Documentation
 
-- [MVP implementation, operation, and next steps](docs/10-mvp-implementation.md) — current working scope.
+- [What this version implements](docs/10-mvp-implementation.md): the working
+  scope, the data model, the exact AI boundaries, and the validation done.
+
+The numbered documents below are the original product plan, written before the
+code existed. They describe a larger product than this prototype, including
+capabilities and an architecture that have not been built. Read them as design
+background, not as a description of the software.
+
 - [Product specification](docs/01-product-specification.md)
 - [UX and interface plan](docs/02-ux-and-interface.md)
 - [Long-term technical architecture](docs/03-technical-architecture.md)
@@ -57,4 +223,17 @@ For ChatGPT Sites, use the Sites build/package/publish workflow. Preserve `.open
 - [Architecture decisions](docs/08-architecture-decisions.md)
 - [Sources and open decisions](docs/09-sources-and-open-decisions.md)
 
-Documents 01–09 remain the full product plan. They describe future capabilities as well as MVP work; they are not a claim that those capabilities are already implemented.
+## Contributing
+
+Bug reports and small, focused pull requests are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md), and please follow the
+[Code of Conduct](CODE_OF_CONDUCT.md). Never put real personal data in an issue,
+a pull request, a test or a screenshot.
+
+## License
+
+[MIT](LICENSE). Third-party code that is vendored in this repository keeps its
+own licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The licence covers the code. It does not grant a right to use the Olano name or
+logo for your own product or service; the same file says more about that.
