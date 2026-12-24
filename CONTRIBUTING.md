@@ -104,6 +104,33 @@ A change to a route, a permission or a limit needs a test that would fail
 without it. Changes to isolation between workspaces or between advisers always
 need one.
 
+## Dependencies
+
+- **The hosting toolchain follows the ChatGPT Sites starter.** `vinext`,
+  `@vitejs/plugin-rsc`, `wrangler`, `@cloudflare/vite-plugin` and
+  `@cloudflare/workers-types` are pinned to the versions the starter ships,
+  because those are the versions Sites builds and runs. Move them when the
+  starter moves, or after a test publish on Sites, not because a newer release
+  exists.
+- **New releases wait seven days.** `minimumReleaseAge` in
+  `pnpm-workspace.yaml` makes pnpm refuse a version published less than a week
+  ago, including one that is already in the lockfile. Pick an older version
+  instead of lowering it. Dependabot waits the same seven days.
+- **Security patches under a pinned package go in `overrides`** in
+  `pnpm-workspace.yaml`, with the reason next to them. Remove an entry once the
+  parent package depends on a fixed version itself (`pnpm why <package>` shows
+  whether it still does anything).
+- **After any dependency change** run the four checks, `pnpm audit`, and
+  `pnpm licenses list`, and start the app once (`pnpm dev`): the tests replace
+  the hosting boundary, so they cannot tell you that the local D1 and R2
+  emulation still works. Update the review date in `THIRD_PARTY_NOTICES.md` if
+  the set of licences changed.
+
+As of 2026-12-24 `pnpm audit --prod` reports nothing and `pnpm audit` reports
+two findings, both inside the pinned toolchain and both in features this
+project does not use: esbuild 0.27.3 under Wrangler (the esbuild development
+server on Windows) and satori under Vinext's Open Graph image support.
+
 ## Pull requests
 
 - Keep a pull request to one change, and say what you verified and how.
