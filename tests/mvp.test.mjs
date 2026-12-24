@@ -94,8 +94,8 @@ function loadModule(file) {
   file = path.resolve(file);
   if (!path.extname(file)) file += ".ts";
   if (cache.has(file)) return cache.get(file).exports;
-  const module = { exports: {} };
-  cache.set(file, module);
+  const loaded = { exports: {} };
+  cache.set(file, loaded);
   const source = ts.transpileModule(fs.readFileSync(file, "utf8"), {
     compilerOptions: {
       target: ts.ScriptTarget.ES2022,
@@ -137,8 +137,8 @@ function loadModule(file) {
   };
   vm.runInThisContext(`(function(require,module,exports){${source}\n})`, {
     filename: file,
-  })(localRequire, module, module.exports);
-  return module.exports;
+  })(localRequire, loaded, loaded.exports);
+  return loaded.exports;
 }
 const api = loadModule(path.join(root, "app/api/studio/route.ts")),
   media = loadModule(path.join(root, "app/api/media/[id]/route.ts")),
@@ -166,7 +166,7 @@ const sampleText =
   "Thank you for meeting with me today. I would like to understand what matters most to you before we discuss any products. What would you most like your insurance to protect? Tell me about the cover you already have through work. For example, different types of cover address different needs. Every product has exclusions and limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
 
 test("MVP: persistence, tenant boundaries, preparation, recording, coaching and follow-up", async (t) => {
-  let workspace, managerId, lead, adviserId, adviserLead, session, task;
+  let workspace, managerId, lead, adviserLead, session, task;
   await t.test("anonymous access is rejected", async () => {
     login(null);
     assert.equal((await api.GET()).status, 401);
@@ -262,7 +262,6 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
       await send({ action: "join", token });
       preferred = workspace;
       const s = await state();
-      adviserId = s.user.id;
       assert.equal(s.user.role, "adviser");
       assert(!s.records.some((r) => r.id === lead.id));
       await send({ action: "join", token }, 403);

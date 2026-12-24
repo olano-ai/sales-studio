@@ -1,10 +1,6 @@
 name: CI
 
-# The same four checks CONTRIBUTING.md asks for before a pull request.
-#
-# `pnpm lint` is left out on purpose: it reports errors in the code as it
-# stands today, so running it here would make every pull request red for
-# reasons unrelated to the change. Add it once those are fixed.
+# The same five checks CONTRIBUTING.md asks for before a pull request.
 
 on:
   push:
@@ -20,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    name: Format, types, tests, build
+    name: Format, lint, types, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,6 +34,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm format:check
+
+      - run: pnpm lint
 
       - run: pnpm typecheck
 

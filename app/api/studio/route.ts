@@ -6,7 +6,6 @@ import {
   updateRecord,
   allRecords,
   manager,
-  isManager,
   event,
   id,
   hash,
@@ -23,13 +22,7 @@ import {
   assessTranscript,
   draftFollowup,
 } from "@/lib/coaching";
-import {
-  STAGES,
-  type Lead,
-  type Session,
-  type Task,
-  type Product,
-} from "@/lib/types";
+import { STAGES, type Product } from "@/lib/types";
 export const dynamic = "force-dynamic";
 const text = z.string().max(10000);
 const short = z.string().trim().max(200);
@@ -90,6 +83,68 @@ const segments = z
   .max(2000);
 const safe = (value: unknown) =>
   Response.json(value, { headers: { "Cache-Control": "no-store" } });
+// What the client sends for each action. The body is not validated as a whole.
+// Each `unknown` input is parsed with zod, coerced or only tested for
+// truthiness where it is used, and the ids and the revision only ever reach
+// bound SQL parameters scoped to the caller's workspace.
+type Revision = { revision?: number };
+type StudioRequest =
+  | ({
+      action: "save_lead";
+      id?: string;
+      memberId?: string;
+      reason?: unknown;
+      data?: unknown;
+    } & Revision)
+  | ({
+      action: "save_task" | "save_product";
+      id?: string;
+      data?: unknown;
+    } & Revision)
+  | ({ action: "complete_task"; id: string; done?: unknown } & Revision)
+  | {
+      action:
+        | "draft_followup"
+        | "mark_sent"
+        | "analyse"
+        | "withdraw_session"
+        | "delete_session";
+      id: string;
+    }
+  | { action: "prepare"; leadId: string; productIds?: unknown; goal?: unknown }
+  | ({ action: "save_prep"; id: string; data?: unknown } & Revision)
+  | ({ action: "review_prep"; id: string; reviewed?: unknown } & Revision)
+  | { action: "create_session"; data?: unknown }
+  | {
+      action: "finish_session";
+      id: string;
+      duration?: unknown;
+      videoParts?: unknown;
+      audioParts?: unknown;
+      partial?: unknown;
+      slideMarks?: unknown;
+    }
+  | ({
+      action: "save_transcript";
+      id: string;
+      transcript?: unknown;
+      source?: unknown;
+      segments?: unknown;
+    } & Revision)
+  | ({ action: "session_note"; id: string; notes?: unknown } & Revision)
+  | { action: "coach_comment"; id: string; text?: unknown }
+  | { action: "settings"; name?: unknown }
+  | { action: "remove_examples" | "load_examples" }
+  | { action: "invite"; email?: unknown; role?: unknown }
+  | { action: "join"; token?: unknown };
+type InvitationRow = {
+  token_hash: string;
+  workspace_id: string;
+  email: string;
+  role: string;
+  expires_at: string;
+  used_by: string | null;
+};
 export async function GET() {
   try {
     const c = await context();
@@ -116,14 +171,14 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 250000)
       throw new HttpError(413, "This note is too large. Please shorten it.");
-    let b: any;
+    let b: StudioRequest;
     try {
       b = JSON.parse(raw);
     } catch {
       throw new HttpError(400, "Please send a valid request.");
     }
     const c = await context();
-    let result: any;
+    let result: unknown;
     switch (b.action) {
       case "save_lead": {
         const data = leadSchema.parse(b.data);
@@ -199,8 +254,8 @@ export async function POST(request: Request) {
         break;
       }
       case "draft_followup": {
-        const task = (await record(c, b.id, "task")) as Task;
-        const lead = (await record(c, task.leadId, "lead")) as Lead;
+        const task = await record(c, b.id, "task");
+        const lead = await record(c, task.leadId, "lead");
         if (!lead.contactAllowed)
           throw new HttpError(422, "This lead is marked do not contact.");
         const draft = draftFollowup(lead, task);
@@ -217,7 +272,7 @@ export async function POST(request: Request) {
         break;
       }
       case "prepare": {
-        const lead = (await record(c, b.leadId, "lead")) as Lead;
+        const lead = await record(c, b.leadId, "lead");
         const products = (await allRecords(c)).filter(
           (r) =>
             r.kind === "product" &&
@@ -352,14 +407,16 @@ export async function POST(request: Request) {
               mime: string;
             }>()
         ).results;
-        for (const channel of ["video", "audio"]) {
+        for (const channel of ["video", "audio"] as const) {
           const p = parts.filter((r) => r.channel === channel);
           if (p.some((r, i) => r.part !== i))
             throw new HttpError(
               409,
               "Some recording parts have not uploaded yet. Retry the upload.",
             );
-          const expected = Number(b[`${channel}Parts`] || 0);
+          const expected = Number(
+            (channel === "video" ? b.videoParts : b.audioParts) || 0,
+          );
           if (expected !== p.length)
             throw new HttpError(
               409,
@@ -404,7 +461,7 @@ export async function POST(request: Request) {
         break;
       }
       case "analyse": {
-        const old = (await record(c, b.id, "session")) as Session;
+        const old = await record(c, b.id, "session");
         if (!old.consent)
           throw new HttpError(403, "Processing permission was withdrawn.");
         if (!old.transcript.trim())
@@ -503,9 +560,7 @@ export async function POST(request: Request) {
             .all<{
               object_key: string;
             }>();
-          const evidence = ((item as any).evidence || []) as {
-            key: string;
-          }[];
+          const evidence = item.kind === "task" ? item.evidence || [] : [];
           const keys = [
             ...parts.results.map((p) => p.object_key),
             ...evidence.map((e) => e.key),
@@ -564,7 +619,7 @@ export async function POST(request: Request) {
             "SELECT * FROM invitations WHERE token_hash = ? AND used_by IS NULL AND expires_at > ?",
           )
           .bind(tokenHash, now())
-          .first<any>();
+          .first<InvitationRow>();
         if (
           !invitation ||
           invitation.email.toLowerCase() !== c.identity.email.toLowerCase()

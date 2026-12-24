@@ -6,7 +6,6 @@ import {
   checkOrigin,
   responseError,
   HttpError,
-  now,
 } from "@/lib/server";
 export const dynamic = "force-dynamic";
 const MAX_PART = 4 * 1024 * 1024;

@@ -114,6 +114,7 @@ the server allows at most 30 AI requests per workspace per day.
 
 ```bash
 pnpm format:check
+pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
