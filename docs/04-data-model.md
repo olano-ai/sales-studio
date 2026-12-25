@@ -16,19 +16,19 @@ flowchart TD
     D --> S["Practice and meeting sessions"]
     S --> R["Transcript and coaching reports"]
     P --> F["Outreach and follow-up tasks"]
-    P --> L["Policies and premium schedules"]
+    P --> L["Agreements and payment schedules"]
     R --> H
     F --> H
     L --> H
 ```
 
-One contact can have several opportunities, presentations, meetings, and policies. Generic practice can exist without a contact or opportunity. Customer-facing meetings require a contact. Do not create separate leads and customers tables containing duplicate people.
+One contact can have several opportunities, presentations, meetings, and agreements. Generic practice can exist without a contact or opportunity. Customer-facing meetings require a contact. Do not create separate leads and customers tables containing duplicate people.
 
 ## 2. Common conventions
 
 - Tenant-owned entities have `id`, `organisation_id`, `created_at`, `updated_at`, `created_by_membership_id`, and `revision` as appropriate. Security/audit rows are append-only and use their own event timestamps. Global identities do not use a tenant ID.
 - `memberships` is organisation membership; `team_memberships` is team assignment and team role. Contact owner references an active adviser-capable organisation membership plus an active assignment in the contact's team.
-- Common financial representation: integer minor currency units where applicable, explicit ISO currency, and explicit period. Do not use floating point for premium or income arithmetic. Store income ranges as lower/upper amounts and a period, never an ambiguous number.
+- Common financial representation: integer minor currency units where applicable, explicit ISO currency, and explicit period. Do not use floating point for price or budget arithmetic. Store budget ranges as lower/upper amounts and a period, never an ambiguous number.
 - Store UTC `timestamptz` for events, separate `occurred_at` from `recorded_at`, and `date` for business dates. Organisation/user IANA timezone controls display and schedule generation.
 - Enforce unique `(organisation_id, id)` on tenant entities and composite foreign keys through descendants. Add more specific composite constraints or transactional checks for matching contact/opportunity/session relationships within a tenant. A same-tenant foreign key alone cannot stop attaching Jordan's meeting to Alex's opportunity.
 - Historical snapshots and revisions are immutable. Mutable business entities use optimistic concurrency with `revision`. All state-changing commands write their audit/activity event in the same transaction.
@@ -56,15 +56,15 @@ One contact can have several opportunities, presentations, meetings, and policie
 | `contacts` | organisation, current team, owner membership, display name, lifecycle `prospect/customer`, source, archive timestamp | Lifecycle and ownership changed only by checked commands |
 | `contact_channels` | contact, type, value, normalised value, preference | Email/phone normalisation; encryption/access rules; no tenant-wide duplicate disclosure to an adviser |
 | `contact_preferences` | contact, purpose/channel, contact_allowed state, evidence reference, effective/withdrawn times | Unknown is not approval; suppress marketing independently of servicing |
-| `profile_revisions` | contact, structured confirmed facts, author, source refs, confirmed_at, supersedes ID | Includes age/as-of, income/basis/currency, dependants, goals, budget, existing cover; immutable restricted data |
-| `opportunities` | contact, title/need, stage, next_action_task_id, stage_entered_at, close outcome, premium estimate/source | Owner/team resolved from contact; terminal outcomes require evidence/reason |
+| `profile_revisions` | contact, structured confirmed facts, author, source refs, confirmed_at, supersedes ID | Includes company/role where relevant, goals, budget/basis/currency, current solution, decision makers, timing; immutable restricted data |
+| `opportunities` | contact, title/need, stage, next_action_task_id, stage_entered_at, close outcome, estimated value/source | Owner/team resolved from contact; terminal outcomes require evidence/reason |
 | `opportunity_stage_events` | opportunity, from/to stage, reason, actor, occurred_at, recorded_at | Append-only; unique command key; default Won criterion recorded |
 | `activities` | contact, optional opportunity, kind, occurred_at, recorded_at, actor, validated source reference, safe summary | Underlying source permissions must also hold; no unchecked generic IDs |
 | `tasks` | contact optional, opportunity optional, assignee membership, kind, due_at, status, schedule_revision, completion evidence | Assignee must be permitted; no invalid cross-team delegation; done != customer response |
 | `task_events` | task, change, previous/new due dates, actor, reason | Supports snooze/overdue metrics without history rewriting |
 | `objections` | contact/opportunity, customer wording, evidence span, category, resolution state, confirmed_by | Only explicitly recorded concerns; no inferred mental state |
 | `import_batches` / `import_rows` | creator, target scope, checksum, proposed mapping, row validations, created record IDs | Retain temporary raw files briefly; undo only unchanged created records |
-| `contact_merge_events` | surviving contact, merged record refs, field decisions, manager actor | Repoint authorised links transactionally; preserve audit, do not auto-merge shared household channels |
+| `contact_merge_events` | surviving contact, merged record refs, field decisions, manager actor | Repoint authorised links transactionally; preserve audit, do not auto-merge shared household or office channels |
 
 Duplicate strategy: warn within the caller's visible book based on normalised email/phone. A restricted server check can return a generic manager-review requirement for a conflict elsewhere in the organisation. Do not reveal a hidden name, owner, or ID. Shared numbers/emails are possible; they are review signals, not universal unique person identifiers.
 
@@ -72,9 +72,9 @@ Duplicate strategy: warn within the caller's visible book based on normalised em
 
 | Table | Key fields and relationships | Constraints / behaviour |
 | --- | --- | --- |
-| `insurers` | organisation, name, jurisdiction, approved distribution context | Tenant-owned catalogue entries in MVP |
-| `products` | insurer, category, name, current published version | Product identity survives source version changes |
-| `product_versions` | product, status, version label, effective range, eligibility facts, benefits, exclusions, disclosure template, price source | Publishing requires independent designated reviewer; withdrawn/expired excluded |
+| `suppliers` | organisation, name, jurisdiction, approved distribution context | Tenant-owned catalogue entries in MVP |
+| `products` | supplier, category, name, current published version | Product identity survives source version changes |
+| `product_versions` | product, status, version label, effective range, eligibility facts, features, limitations, terms, disclosure template, price source | Publishing requires independent designated reviewer; withdrawn/expired excluded |
 | `product_sources` | product version, approved asset, source URL/title, issued date, page mapping, content hash, usage rights confirmation | Sources must be verifiable; immutable once published |
 | `product_entitlements` | product, team or adviser membership, effective range | Defines authorised distribution scope and comparisons |
 | `source_chunks` | source, page/section, text hash, extracted text, optional embedding | Same tenant and publication scope as source; no global cross-tenant retrieval |
@@ -106,12 +106,12 @@ An approved deck has an approval event plus an exact revision hash. On present/e
 
 Store annotated moments as offsets plus transcript/asset revision IDs. Do not burn annotations into the source recording. This lets users inspect evidence, correct transcripts, and regenerate reports without overwriting the original capture.
 
-## 7. Policies, operations, and privacy
+## 7. Agreements, operations, and privacy
 
 | Table | Key fields and relationships | Availability / behaviour |
 | --- | --- | --- |
-| `policies` | contact, originating opportunity, insurer/product label, nullable product version, masked reference, issued/accepted evidence, lifecycle | Minimal record P2; product-version FK added P3 and unlinked entries labelled; servicing fields added P7 |
-| `premium_schedule_revisions` / `premium_instalments` | policy, due date, currency, due/paid amount, status, schedule revision | P7; locked settled history; no inferred lapse |
+| `agreements` | contact, originating opportunity, supplier/product label, nullable product version, masked reference, signed/confirmed evidence, lifecycle | Minimal record P2; product-version FK added P3 and unlinked entries labelled; renewal and payment fields added P7 |
+| `payment_schedule_revisions` / `payment_instalments` | agreement, due date, currency, due/paid amount, status, schedule revision | P7; locked settled history; no inferred cancellation |
 | `payment_confirmations` | instalment, amount, reported/verified source, actor, time, correction reference | P7; does not store card/bank credentials; double-count prevention |
 | `jobs` / `job_stages` | tenant, actor, source revision, kind, status, lease/attempt, idempotency key, cost reservation | Worker-only lifecycle mutation; authorised source-based status visibility |
 | `usage_ledger` | job stage, provider, units, estimated/actual amount, reservation state | Atomic budget accounting; no full prompt content |
@@ -157,7 +157,7 @@ Progress views filter source sessions through current permissions before aggrega
 | Task | open -> completed / cancelled; reschedule increments schedule revision |
 | Deletion | requested -> access_blocked -> queued -> deleting -> verified / held / failed; retries and partial failures visible |
 
-Won transition invariant: verify evidence -> mark opportunity Won -> change prospect to Customer if needed -> attach/create minimal policy -> append stage/activity event -> cancel incompatible sales reminders -> create agreed servicing/next-step task -> commit once. Replaying the same idempotency key returns the original result. Do not create duplicate policies or conversions.
+Won transition invariant: verify evidence -> mark opportunity Won -> change prospect to Customer if needed -> attach/create minimal agreement -> append stage/activity event -> cancel incompatible sales reminders -> create agreed servicing/next-step task -> commit once. Replaying the same idempotency key returns the original result. Do not create duplicate agreements or conversions.
 
 Consent withdrawal invariant: append withdrawal -> block new capture/processing for affected purposes -> cancel queued stages -> prevent newly completed output from publishing -> schedule review/deletion subject to documented retention requirements. An already transmitted provider request cannot be retroactively unsent; record its status and pursue applicable provider deletion.
 
@@ -165,6 +165,6 @@ Consent withdrawal invariant: append withdrawal -> block new capture/processing 
 
 Start with indexes on organisation/team/owner for contacts; organisation/normalised channel; opportunity contact/stage/updated time; tasks assignee/status/due time; activities contact/occurred time/ID; sessions contact/performer/occurred time; reports session/input version; citations product version; assets parent/deletion state; and unique idempotency/schedule keys. Restrict full-text/vector search before returning candidate content. Inspect real query plans before adding many indexes or partitions.
 
-Migration sequence: identity/tenancy -> CRM -> tasks/events -> catalogue/decks -> media/consent -> reports/evidence -> reporting/privacy operations -> policy servicing. Each migration includes grants, RLS, constraints, tests, and realistic synthetic fixtures. Never ship a tenant table first and plan to add its access policy later.
+Migration sequence: identity/tenancy -> CRM -> tasks/events -> catalogue/decks -> media/consent -> reports/evidence -> reporting/privacy operations -> agreements and renewals. Each migration includes grants, RLS, constraints, tests, and realistic synthetic fixtures. Never ship a tenant table first and plan to add its access policy later.
 
 Minimum fixture organisations: A and B, each with an owner, two teams, a manager per team, and two advisers. Include cross-team and cross-tenant ID collisions in test inputs, an ex-member with an unexpired JWT, a withdrawn product, withdrawn recording permission, a reassigned contact, partial media, and duplicate job delivery. The [delivery plan](07-delivery-plan.md) specifies acceptance coverage.

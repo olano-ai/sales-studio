@@ -142,9 +142,32 @@ type RecordRow = {
   created_at: string;
   updated_at: string;
 };
+// Leads saved by earlier versions used field names that assumed one kind of
+// sale. Read them into today's names so that nothing a team wrote is lost. The
+// two fields that no longer exist (age and monthly income) move into the notes.
+// The next save stores the lead in this shape.
+function currentLeadShape(data: Record<string, unknown>) {
+  data.currentSituation ??= data.existingCover ?? "";
+  data.stakeholders ??= data.dependants ?? "";
+  data.company ??= "";
+  const earlier = [
+    typeof data.age === "number" ? `age ${data.age}` : "",
+    typeof data.income === "number"
+      ? `monthly income SGD ${data.income.toLocaleString("en-SG")}`
+      : "",
+  ].filter(Boolean);
+  if (earlier.length)
+    data.notes = [data.notes, `Recorded earlier: ${earlier.join(", ")}.`]
+      .filter(Boolean)
+      .join("\n");
+  for (const retired of ["existingCover", "dependants", "age", "income"])
+    delete data[retired];
+  return data;
+}
 export function hydrate(row: RecordRow): RecordItem {
+  const data = JSON.parse(row.data);
   return {
-    ...JSON.parse(row.data),
+    ...(row.kind === "lead" ? currentLeadShape(data) : data),
     id: row.id,
     memberId: row.member_id,
     revision: row.revision,
@@ -324,47 +347,42 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
   const names = [
     [
       "Sarah Tan",
-      34,
-      6500,
-      "Protect my family and review existing hospital cover.",
-      "Employer hospital plan. Personal cover needs review.",
-      "Partner and one child",
+      "Northlight Studio",
+      "A simpler setup her team will actually use, in place before next quarter.",
+      "Spreadsheets and an older tool the team has outgrown.",
+      "Her operations lead and finance manager",
       "Meeting booked",
     ],
     [
       "James Lim",
-      42,
-      9000,
-      "Income protection and a manageable monthly budget.",
-      "Life policy started five years ago.",
-      "Partner and two children",
+      "Lim & Co Trading",
+      "Predictable monthly costs and no long contract.",
+      "With another supplier. The contract ends in March.",
+      "His business partner",
       "Following up",
     ],
     [
       "Emily Wong",
-      29,
-      4800,
-      "Understand a simple starting point for protection.",
       "",
-      "None",
+      "Understand the simplest way to get started.",
+      "",
+      "Deciding on her own",
       "New",
     ],
     [
       "Daniel Koh",
-      38,
-      7200,
-      "Review coverage after becoming a parent.",
-      "Employer coverage only.",
-      "Partner and a newborn",
+      "Koh Logistics",
+      "Review the options now that his team has doubled.",
+      "On the basic package only.",
+      "His co-founder",
       "Contacted",
     ],
     [
       "Rachel Ng",
-      45,
-      8000,
-      "Review existing cover and next policy anniversary.",
-      "Existing protection policies.",
-      "Partner",
+      "Ng Design Works",
+      "Review the current agreement before it renews.",
+      "Existing customer on the standard package.",
+      "Her office manager",
       "Won",
     ],
   ];
@@ -374,15 +392,14 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
       "lead",
       {
         name: n[0],
-        age: n[1],
-        income: n[2],
-        goals: n[3],
-        existingCover: n[4],
-        dependants: n[5],
-        stage: n[6],
-        email: `${String(n[0]).split(" ")[0].toLowerCase()}@example.com`,
+        company: n[1],
+        goals: n[2],
+        currentSituation: n[3],
+        stakeholders: n[4],
+        stage: n[5],
+        email: `${n[0].split(" ")[0].toLowerCase()}@example.com`,
         phone: "",
-        budget: i === 0 ? 250 : null,
+        budget: i === 0 ? 12000 : null,
         notes: "Fictional example. Replace with your own lead.",
         lastContact: i ? today : "",
         nextMeeting: i === 0 ? `${tomorrow}T10:00` : "",
@@ -392,7 +409,7 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
     ),
   );
   [
-    ["Clarify the monthly budget", 1, today],
+    ["Clarify the budget", 1, today],
     ["Prepare questions for the first meeting", 0, today],
     ["Agree on a review call", 4, tomorrow],
   ].forEach((t, i) =>
@@ -408,7 +425,7 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
     }),
   );
   const transcript =
-    "Thank you for meeting with me today. I would like to understand what matters most to you before we discuss any products. What would you most like your insurance to protect? Tell me about the cover you already have through work. For example, a hospital plan and an income protection policy address different needs. Every product has exclusions and limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
+    "Thank you for meeting with me today. I would like to understand what matters most to you before we look at any options. What would a good outcome look like for you? Tell me about what you use today. For example, the starter package and the full package suit different needs. Every option has limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
   for (let i = 0; i < 3; i++) {
     const report = assessTranscript(transcript, 90, []);
     report.method = "example";
@@ -423,7 +440,7 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
         prepId: "",
         title: [
           "Getting the opening right",
-          "Explaining cover clearly",
+          "Explaining the options clearly",
           "A clearer next step",
         ][i],
         mode: "practice",

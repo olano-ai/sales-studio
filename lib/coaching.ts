@@ -6,27 +6,27 @@ export function prepareMeeting(
 ): Omit<Prep, "id" | "memberId" | "revision" | "createdAt" | "updatedAt"> {
   const first = lead.name.split(" ")[0],
     missing = [];
-  if (!lead.goals.trim()) missing.push("What they want to protect");
-  if (!lead.existingCover.trim())
-    missing.push("Existing insurance and employer benefits");
-  if (!lead.budget) missing.push("A comfortable monthly budget");
-  if (!lead.dependants.trim()) missing.push("Who depends on their income");
+  if (!lead.goals.trim()) missing.push("What they want to achieve");
+  if (!lead.currentSituation.trim()) missing.push("What they use or do today");
+  if (!lead.budget) missing.push("A realistic budget");
+  if (!lead.stakeholders.trim())
+    missing.push("Who else is part of the decision");
   const questions = [
-    `What would you most like this cover to help protect, ${first}?`,
-    lead.existingCover
-      ? "Where do you feel your current cover falls short?"
-      : "What cover do you already have, including through work?",
+    `What would a good outcome look like for you, ${first}?`,
+    lead.currentSituation
+      ? "What works well today, and where does it fall short?"
+      : "What are you using or doing today?",
     lead.budget
-      ? `Would SGD ${lead.budget.toLocaleString()} a month remain comfortable if your circumstances change?`
-      : "What monthly amount would feel comfortable over the long term?",
-    "Who would be affected financially if you could not work?",
+      ? `Is a budget of around SGD ${lead.budget.toLocaleString()} still realistic, or has anything changed?`
+      : "What budget would feel comfortable for this?",
+    "Who else needs to be comfortable with this decision?",
     "What would you like us to clarify before deciding on a next step?",
   ];
   const profile = [
-    lead.age ? `Age ${lead.age}` : "Age to confirm",
-    lead.income
-      ? `Reported income: SGD ${lead.income.toLocaleString()}/month`
-      : "Income to confirm",
+    ...(lead.company ? [lead.company] : []),
+    lead.budget
+      ? `Stated budget: SGD ${lead.budget.toLocaleString()}`
+      : "Budget to confirm",
     lead.goals || "Priorities to discuss",
   ];
   const approved = products.filter((p) => p.reviewed);
@@ -35,7 +35,7 @@ export function prepareMeeting(
     leadId: lead.id,
     title: `A conversation with ${first}`,
     goal,
-    summary: `Start with ${lead.goals || "their goals and current protection"}. Confirm existing cover and affordability before discussing products. ${goal}`,
+    summary: `Start with ${lead.goals || "their goals and current situation"}. Confirm what they use today and their budget before discussing options. ${goal}`,
     questions,
     missing,
     method: "guided",
@@ -44,10 +44,10 @@ export function prepareMeeting(
     slides: [
       {
         title: `Let's talk about what matters to you, ${first}.`,
-        subtitle: "A conversation about your protection goals",
+        subtitle: "A conversation about your goals",
         bullets: [
           goal || "Understand your priorities and agree on a useful next step.",
-          "Your goals first. Product options after we understand your needs.",
+          "Your goals first. Options after we understand your needs.",
         ],
         notes:
           "Keep the opening short. Ask if there is anything they want to add to today's agenda.",
@@ -56,7 +56,7 @@ export function prepareMeeting(
         title: "What we know so far",
         bullets: profile,
         notes:
-          "These details were provided by the adviser. Confirm them with the customer; do not treat income as an affordable budget.",
+          "These details were provided by the adviser. Confirm them with the customer; do not treat a stated budget as a commitment.",
       },
       {
         title: "Start with the right questions",
@@ -65,18 +65,18 @@ export function prepareMeeting(
           "Ask one question at a time, leave room to answer, and summarise what you heard.",
       },
       {
-        title: "Understand the gaps",
+        title: "Understand where things stand",
         bullets: [
-          lead.existingCover
-            ? `Current cover: ${lead.existingCover}`
-            : "Review existing personal and employer cover.",
-          lead.dependants
-            ? `People to consider: ${lead.dependants}`
-            : "Confirm who depends on their income.",
-          "Check benefits, exclusions, waiting periods, and long-term affordability.",
+          lead.currentSituation
+            ? `Today: ${lead.currentSituation}`
+            : "Review what they use or do today.",
+          lead.stakeholders
+            ? `People involved: ${lead.stakeholders}`
+            : "Confirm who else is part of the decision.",
+          "Check what must stay, what must change, the timing, and the total cost.",
         ],
         notes:
-          "Do not assume more insurance is always needed. Avoid discussing an exact coverage amount until a proper needs assessment is completed.",
+          "Do not assume they need to change anything. Avoid naming a price or a commitment until you understand the need.",
       },
       ...(approved.length
         ? [
@@ -101,10 +101,10 @@ export function prepareMeeting(
               bullets: [
                 "Bring current, approved product information.",
                 "Explain benefits and limitations side by side.",
-                "Obtain an official quote before discussing an exact premium.",
+                "Confirm pricing from an official source before naming a figure.",
               ],
               notes:
-                "No product materials have been selected. This is a discovery outline, not a policy recommendation or quotation.",
+                "No product materials have been selected. This is a discovery outline, not a recommendation or a quotation.",
             },
           ]),
       {
@@ -146,7 +146,7 @@ export function assessTranscript(
     {
       label: "Clear explanations",
       regex:
-        /\b(for example|means|in other words|covers|excludes|exclusions|limitations|waiting period)\b/i,
+        /\b(for example|means|in other words|includes|does not include|limitations?|trade-?offs?|compared with)\b/i,
       reason: "Use an example and explain the limitations in simple words.",
     },
     {

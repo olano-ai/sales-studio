@@ -163,7 +163,7 @@ async function state() {
   return r.json();
 }
 const sampleText =
-  "Thank you for meeting with me today. I would like to understand what matters most to you before we discuss any products. What would you most like your insurance to protect? Tell me about the cover you already have through work. For example, different types of cover address different needs. Every product has exclusions and limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
+  "Thank you for meeting with me today. I would like to understand what matters most to you before we look at any options. What would a good outcome look like for you? Tell me about what you use today. For example, the starter package and the full package suit different needs. Every option has limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
 
 test("MVP: persistence, tenant boundaries, preparation, recording, coaching and follow-up", async (t) => {
   let workspace, managerId, lead, adviserLead, session, task;
@@ -193,9 +193,8 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
         action: "save_lead",
         data: {
           name: "Alex Test",
-          age: 36,
-          income: 5000,
-          goals: "Protect my family",
+          company: "Test Trading",
+          goals: "A simpler way to work",
           email: "alex@example.com",
         },
       });
@@ -232,6 +231,59 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
         403,
         "https://elsewhere.test",
       );
+    },
+  );
+  await t.test(
+    "a lead saved by an earlier version is read into today's fields",
+    async () => {
+      const created = await send({
+        action: "save_lead",
+        data: { name: "Earlier Lead", notes: "Met at the trade fair." },
+      });
+      const stored = () =>
+        JSON.parse(
+          sqlite.prepare("SELECT data FROM records WHERE id=?").get(created.id)
+            .data,
+        );
+      const earlier = {
+        ...stored(),
+        age: 36,
+        income: 5000,
+        existingCover: "An older arrangement",
+        dependants: "Partner",
+      };
+      for (const key of ["company", "currentSituation", "stakeholders"])
+        delete earlier[key];
+      sqlite
+        .prepare("UPDATE records SET data=? WHERE id=?")
+        .run(JSON.stringify(earlier), created.id);
+      const find = async () =>
+        (await state()).records.find((r) => r.id === created.id);
+      const read = await find();
+      assert.equal(read.currentSituation, "An older arrangement");
+      assert.equal(read.stakeholders, "Partner");
+      assert.equal(read.company, "");
+      assert.equal(
+        read.notes,
+        "Met at the trade fair.\nRecorded earlier: age 36, monthly income SGD 5,000.",
+      );
+      for (const key of ["age", "income", "existingCover", "dependants"])
+        assert(!(key in read), `${key} is no longer part of a lead`);
+      // Reading again must not repeat the note, and a save keeps it once.
+      assert.equal((await find()).notes, read.notes);
+      await send({
+        action: "save_lead",
+        id: created.id,
+        revision: read.revision,
+        data: { ...read, company: "Test Trading" },
+      });
+      const after = stored();
+      assert.equal(after.company, "Test Trading");
+      assert.equal(after.currentSituation, "An older arrangement");
+      assert.equal(after.notes, read.notes);
+      assert.equal((await find()).notes, read.notes);
+      for (const key of ["age", "income", "existingCover", "dependants"])
+        assert(!(key in after), `${key} is not stored any more`);
     },
   );
   await t.test(
@@ -543,7 +595,7 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
         action: "save_lead",
         id: lead.id,
         revision: lead.revision,
-        reason: "Policy issuance confirmed",
+        reason: "Contract signed",
         data: { ...lead, stage: "Won" },
       });
       assert.equal(lead.stage, "Won");

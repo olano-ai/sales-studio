@@ -27,12 +27,11 @@ export type Lead = Base & {
   name: string;
   email: string;
   phone: string;
-  age: number | null;
-  income: number | null;
+  company: string;
   budget: number | null;
   goals: string;
-  existingCover: string;
-  dependants: string;
+  currentSituation: string;
+  stakeholders: string;
   notes: string;
   stage: string;
   lastContact: string;
