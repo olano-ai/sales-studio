@@ -19,3 +19,6 @@ coverage
 *.tsbuildinfo
 *.log
 *.pem
+
+# README media: nothing in the build reads it.
+docs/assets

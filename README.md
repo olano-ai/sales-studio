@@ -1,54 +1,220 @@
+<div align="center">
+
+<a href="#quick-start">
+  <img src="docs/assets/hero.webp" alt="Olano Sales Studio. Prepare. Practise. Follow up. The overview page in a browser window, and a lead's profile on a phone." width="100%">
+</a>
+
 # Olano Sales Studio
 
+**Prepare the meeting. Practise the pitch. Follow up with context.**
+
+The open-source, self-hosted workspace that helps a sales team get better at
+conversations, and keep track of them.
+
 [![CI](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4f.svg)](LICENSE)
+[![Self-hosted: Docker or Node.js](https://img.shields.io/badge/self--hosted-Docker%20%7C%20Node.js-cc4a20.svg)](docs/self-hosting.md)
+[![Database: SQLite](https://img.shields.io/badge/database-SQLite-003b57.svg?logo=sqlite&logoColor=white)](docs/self-hosting.md)
+[![TypeScript: strict](https://img.shields.io/badge/TypeScript-strict-3178c6.svg?logo=typescript&logoColor=white)](tsconfig.json)
+[![AI: optional](https://img.shields.io/badge/AI-optional-6e746a.svg)](#ai-is-optional)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-92a376.svg)](CONTRIBUTING.md)
 
-A small workspace that helps a sales team get better at conversations and keep
-track of them: manage leads, prepare a meeting, practise or record the
-conversation, review the transcript, and follow up with context.
+[Quick start](#quick-start) ·
+[See it in action](#see-it-in-action) ·
+[Features](#features) ·
+[Self-hosting guide](docs/self-hosting.md) ·
+[Contributing](CONTRIBUTING.md)
 
-It was built first for insurance advisers, so the example data and wording lean
-that way, but nothing in the loop is specific to one industry.
+</div>
 
-> **Status: early prototype.** It works end to end and has tests, but it has
-> not been through a security audit or a production pilot. Read
+> [!NOTE]
+> **Early prototype.** It works end to end and has tests, but it has not been
+> through a security audit or a production pilot. Read
 > [SECURITY.md](SECURITY.md) before you put real customer data in it.
 
+## See it in action
+
 <p align="center">
-  <img src="docs/assets/overview.png" alt="The overview page: open leads, follow-ups to make, practice sessions, and shortcuts to prepare a meeting or start practising" width="820">
+  <img src="docs/assets/demo.gif" alt="A 36-second walkthrough: open a lead, turn what you know into a meeting outline, review and present it, read the checklist review of a practice session, draft a follow-up, and look at the team's progress." width="100%">
 </p>
 
-| Practice and meetings | Follow-ups |
-| --- | --- |
-| <img src="docs/assets/practice.png" alt="The practice page: session setup, consent checkboxes and the recording area" width="400"> | <img src="docs/assets/follow-ups.png" alt="The follow-ups page: a list of tasks due and the panel for reviewing context and drafting a message" width="400"> |
+<p align="center">
+  <sub>One pass through the whole loop, recorded on a self-hosted server with the
+  fictional examples that ship with it.
+  <a href="docs/assets/demo.mp4">Get it as an MP4</a> (1.3 MB).</sub>
+</p>
 
-The people in these screenshots are fictional examples that ship with the
+## Why Sales Studio
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### One loop, not five tools
+
+Lead, preparation, practice, review and follow-up live in one place and link
+to each other, so the context from one step is there for the next.
+
+</td>
+<td width="50%" valign="top">
+
+### Yours to run
+
+One Node.js process, one SQLite file, one folder of uploads. Install it with
+Docker in four commands and keep your customers' data on your own server.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### AI is optional
+
+Guided outlines, the checklist review and follow-up templates need no key.
+Add an OpenAI API key on the server for transcription, richer outlines,
+transcript coaching and follow-up drafts.
+
+</td>
+<td width="50%" valign="top">
+
+### Honest about what it is
+
+No face analysis, no emotion scores, no messages sent for you. The checklist
+rating matches phrases in the transcript and says so: a coaching aid, not a
+measure of ability.
+
+</td>
+</tr>
+</table>
+
+```mermaid
+flowchart LR
+    L["Lead<br/>what matters to them"] --> P["Prepare<br/>outline, slides, notes"]
+    P --> R["Practise<br/>record or upload"]
+    R --> V["Review<br/>transcript and checklist"]
+    V --> F["Follow up<br/>context and a draft"]
+    F -. next conversation .-> L
+```
+
+## Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/lead.webp" alt="A lead's profile opened over the list of leads: age, income, budget, next meeting, what matters to them, existing cover, and buttons to prepare a meeting, record a session or plan a follow-up." width="100%">
+
+**Leads and customers**
+
+Profiles, priorities, contact preferences, stages, meeting dates and search,
+with one linked history per person. A confirmed sale moves a lead to Customers
+without losing that history.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/prepare.webp" alt="Meeting preparation: the first slide of an outline prepared for a lead, private speaking notes, the review checkbox, and buttons to print or present." width="100%">
+
+**Meeting preparation**
+
+A guided outline built from what you actually know about the lead: editable
+slides, private speaking notes, a review step, a presentation view, and print
+or PDF export.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/review.webp" alt="A practice session: the transcript on the left and the coaching review on the right, with a score, five checklist items, what to keep doing and what to try next." width="100%">
+
+**Practice and review**
+
+Record with the camera and microphone or upload a file, linked to a lead and a
+presentation, with private playback. Edit the transcript, then get a
+transparent checklist rating with suggestions. Managers can leave feedback on
+the same session.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/follow-ups.webp" alt="Follow-ups: three tasks on the left, and on the right what the customer said, a drafted message, and buttons to copy the draft or log it as sent." width="100%">
+
+**Follow-ups**
+
+Tasks with dates, the context you want to remember, screenshot evidence,
+editable message drafts, and a manual sent log that respects a do-not-contact
+setting. Nothing is sent for you.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/team.webp" alt="Team and progress: open opportunities, follow-ups due, practice sessions, customer meetings, and a chart of practice scores over time." width="100%">
+
+**Team and progress**
+
+Activity and practice history per adviser, with example, checklist and AI
+scores kept visibly apart.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/settings.webp" alt="Workspace settings: your account with change password and sign out, and the team members with their roles and an invite button." width="100%">
+
+**Workspaces, roles and sign-in**
+
+Built-in accounts on your own server. Managers see the whole workspace,
+advisers see their own leads and work, and the server enforces both.
+Invitations are bound to an email address, expire, and work once.
+
+</td>
+</tr>
+</table>
+
+It works on a phone as well:
+
+<p align="center">
+  <img src="docs/assets/phone-overview.webp" alt="The overview page on a phone" width="30%">
+  &nbsp;
+  <img src="docs/assets/phone-lead.webp" alt="A lead's profile on a phone" width="30%">
+  &nbsp;
+  <img src="docs/assets/phone-follow-ups.webp" alt="The follow-ups list on a phone" width="30%">
+</p>
+
+The people in these images are fictional examples that ship with the
 application and are labelled as examples in the interface.
 
-## What it does
+### AI is optional
 
-- **Leads and customers.** Profiles, contact preferences, stages, meeting
-  dates, search, and one linked history per person. A confirmed sale moves a
-  lead to Customers without losing that history.
-- **Meeting preparation.** A guided outline built from what you actually know
-  about the lead, editable slides, private speaking notes, a review step, a
-  presentation view, and print or PDF export.
-- **Practice and meetings.** Record with the camera and microphone or upload a
-  file, linked to a lead and a presentation. Private playback with seeking,
-  retry for interrupted uploads, session notes, and deletion.
-- **Review.** Edit the transcript, then get a transparent checklist rating with
-  suggestions. Managers can leave feedback on the same session.
-- **Follow-ups.** Tasks with dates, the context you want to remember,
-  screenshot evidence, editable message drafts, and a manual sent log that
-  respects a do-not-contact setting.
-- **Team and progress.** Activity and practice history per adviser, with
-  example, checklist and AI scores kept visibly apart.
-- **Workspaces and roles.** Each workspace is private. Managers see the whole
-  workspace, advisers see their own leads and work, and the server enforces
-  both. Invitations are bound to an email address, expire, and work once.
-- **Optional AI.** With an OpenAI API key configured on the server:
-  transcription, richer meeting outlines, transcript coaching, and follow-up
-  drafts. Without a key, everything else still works.
+With an OpenAI API key configured on the server you also get transcription,
+richer meeting outlines, transcript coaching and follow-up drafts. Text actions
+default to `gpt-4.1-mini` (change it with `OPENAI_MODEL`), transcription uses
+`whisper-1`, calls are billed to your OpenAI account, and the server allows at
+most 30 AI requests per workspace per day. Without a key, everything else still
+works.
+
+## Quick start
+
+Sales Studio installs on any Linux server as one Node.js process with a SQLite
+file and a folder of uploads, and signs people in with its own email and
+password accounts. With Docker:
+
+```bash
+git clone https://github.com/olano-ai/sales-studio.git
+cd sales-studio
+docker compose up -d --build
+docker compose logs sales-studio
+```
+
+Open `http://<server address>:3000` and create the first account with the setup
+code from the log. That account owns the workspace; everyone else joins through
+an invitation link.
+
+| You want | Do this |
+| --- | --- |
+| HTTPS on your own domain | Use `compose.https.yaml`, which puts [Caddy](https://caddyserver.com) in front: [Install with Docker and HTTPS](docs/self-hosting.md#install-with-docker-and-https) |
+| No Docker | Node.js 22.16 or later: [Install without Docker](docs/self-hosting.md#install-without-docker) |
+| To try it on your own machine | `pnpm dev:standalone`: [Develop it locally](#develop-it-locally) |
+| Backups, upgrades, a lost password | [The self-hosting guide](docs/self-hosting.md) |
+
+In our test the server used about 90 MB of memory with a small workspace. It
+was tested on x86-64. Use HTTPS for anything beyond a private network.
 
 ## What it deliberately does not do
 
@@ -59,6 +225,9 @@ application and are labelled as examples in the interface.
   review and send.
 - The checklist rating matches phrases. It is a coaching aid, not AI and not a
   measure of ability.
+
+It was built first for insurance advisers, so the example data and wording lean
+that way, but nothing in the loop is specific to one industry.
 
 Limits worth knowing before you try it:
 
@@ -73,95 +242,6 @@ Limits worth knowing before you try it:
 
 [docs/10-mvp-implementation.md](docs/10-mvp-implementation.md) is the detailed
 account of what this version implements and what it leaves out.
-
-## Run it on your own server
-
-Sales Studio installs on any Linux server as one Node.js process with a SQLite
-file and a folder of uploads, and signs people in with its own email and
-password accounts. With Docker:
-
-```bash
-git clone https://github.com/olano-ai/sales-studio.git
-```
-
-```bash
-cd sales-studio
-```
-
-```bash
-docker compose up -d --build
-```
-
-```bash
-docker compose logs sales-studio
-```
-
-Open `http://<server address>:3000` and create the first account with the setup
-code from the log. That account owns the workspace; everyone else joins through
-an invitation link.
-
-[docs/self-hosting.md](docs/self-hosting.md) covers the rest: HTTPS with a
-domain (`compose.https.yaml`), installing without Docker, the settings,
-backups, upgrades, and what to do about a forgotten password. Use HTTPS for
-anything beyond a private network.
-
-## Develop it locally
-
-You need Node.js 22.13 or later. The pnpm version is pinned in `package.json`,
-and Corepack (shipped with Node.js 22) installs it for you.
-
-```bash
-git clone https://github.com/olano-ai/sales-studio.git
-cd sales-studio
-corepack enable
-pnpm install --frozen-lockfile
-pnpm db:migrate:local
-pnpm dev
-```
-
-Open <http://localhost:5173> and choose **Sign in with ChatGPT**. On your own
-machine that signs you in as a simulated user (`seedy@sites.test`). No account
-is needed and nothing leaves your machine. The first sign-in creates a workspace
-filled with labelled fictional examples, which you can remove in Workspace
-settings.
-
-`pnpm db:migrate:local` creates the tables in a local SQLite database under
-`.wrangler/`. Run it again whenever a migration is added. To start over, stop
-the dev server and delete `.wrangler/`.
-
-### Optional: the AI actions
-
-```bash
-cp .dev.vars.example .dev.vars
-```
-
-Put an OpenAI API key in `.dev.vars` and restart `pnpm dev`. The file is ignored
-by Git. Text actions default to `gpt-4.1-mini` (change it with `OPENAI_MODEL`)
-and transcription uses `whisper-1`. Calls are billed to your OpenAI account, and
-the server allows at most 30 AI requests per workspace per day.
-
-### Checks
-
-```bash
-pnpm format:check
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-```
-
-`pnpm test` runs the real route handlers against SQLite databases built from
-the checked-in migrations, for both builds.
-
-To work on the standalone server instead of the hosted build:
-
-```bash
-pnpm dev:standalone
-```
-
-It serves <http://localhost:3000>, keeps its data in `./data`, and prints the
-setup code for the first account in the terminal. `pnpm build:standalone` and
-`pnpm start:standalone` build and run the production server.
 
 ## Two builds, two ways of signing in
 
@@ -188,21 +268,25 @@ that its host sets after authenticating the person
 (`oai-authenticated-user-id`, `oai-authenticated-user-email` and
 `oai-authenticated-user-full-name`).
 
-That is safe only when every request reaches the application through a host that
-removes those headers from incoming requests and sets them itself. **If you
-expose the built Worker directly to the internet, anyone can send those headers
-and act as any user.** Do not do that. To run Sales Studio somewhere other than
-Sites, use the standalone server.
+> [!WARNING]
+> That is safe only when every request reaches the application through a host
+> that removes those headers from incoming requests and sets them itself. **If
+> you expose the built Worker directly to the internet, anyone can send those
+> headers and act as any user.** Do not do that. To run Sales Studio somewhere
+> other than Sites, use the standalone server.
 
 The development server (`pnpm dev`) strips those headers from browser requests
 and supplies the simulated user on your own machine only. The production preview
 (`pnpm start`) has no sign-in at all, so it is useful for checking that the
 build boots and little else.
 
+<details>
+<summary><b>ChatGPT Sites, and the Worker on your own Cloudflare account</b></summary>
+
 ### ChatGPT Sites
 
-The project is built on the ChatGPT Sites starter, and Sites is the host it was
-developed on and tested against. Sites provides the hosting, the SQLite
+The project is built on the ChatGPT Sites starter, and Sites is the host the
+hosted build was developed on. Sites provides the hosting, the SQLite
 database, the object storage and the identity headers described above.
 
 - `.openai/hosting.json` names the two bindings the code expects: `DB` (SQLite)
@@ -231,18 +315,79 @@ removes the three identity headers from every incoming request and sets them
 from a verified session. Treat that proxy as part of the application's security
 boundary. The standalone server is the supported way to run it yourself.
 
-## Security and privacy
+</details>
 
-This software stores personal data about leads and, if you use recording, audio
-and video of real people. If you run it for a team, you are responsible for
-recording consent, retention, access, and the law that applies where you work.
-The application gives you some of the controls (consent checkboxes, deletion,
-do-not-contact, roles) but it does not make a deployment compliant on its own.
+## Develop it locally
 
-[SECURITY.md](SECURITY.md) explains how to report a vulnerability privately,
-what the application enforces, and what is left to the person deploying it.
+You need Node.js 22.13 or later (22.16 for the standalone server). The pnpm
+version is pinned in `package.json`, and Corepack (shipped with Node.js 22)
+installs it for you.
+
+```bash
+git clone https://github.com/olano-ai/sales-studio.git
+cd sales-studio
+corepack enable
+pnpm install --frozen-lockfile
+```
+
+Then pick the build you want to work on.
+
+**The standalone server**, the one you would install on a Linux machine:
+
+```bash
+pnpm dev:standalone
+```
+
+It serves <http://localhost:3000>, keeps its data in `./data`, and prints the
+setup code for the first account in the terminal. `pnpm build:standalone` and
+`pnpm start:standalone` build and run the production server.
+
+**The hosted build**, with a simulated sign-in:
+
+```bash
+pnpm db:migrate:local
+pnpm dev
+```
+
+Open <http://localhost:5173> and choose **Sign in with ChatGPT**. On your own
+machine that signs you in as a simulated user (`seedy@sites.test`). No account
+is needed and nothing leaves your machine. `pnpm db:migrate:local` creates the
+tables in a local SQLite database under `.wrangler/`. Run it again whenever a
+migration is added. To start over, stop the dev server and delete `.wrangler/`.
+
+Either way, the first sign-in creates a workspace filled with labelled fictional
+examples, which you can remove in Workspace settings.
+
+To try the AI actions in the hosted build, copy `.dev.vars.example` to
+`.dev.vars`, put an OpenAI API key in it and restart `pnpm dev`. The file is
+ignored by Git. The standalone server reads `OPENAI_API_KEY` from its
+environment; [the settings](docs/self-hosting.md#settings) are in the guide.
+
+### Checks
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm build:standalone
+```
+
+`pnpm test` runs the real route handlers against SQLite databases built from
+the checked-in migrations, for both builds. CI runs all of these on every pull
+request, then starts the standalone server and checks that it refuses forged
+identity headers.
 
 ## How it is built
+
+[![React 19](https://img.shields.io/badge/React-19-20232a.svg?logo=react&logoColor=61dafb)](https://react.dev)
+[![Vinext](https://img.shields.io/badge/Vinext-Next.js%20API%20on%20Vite-646cff.svg?logo=vite&logoColor=white)](https://github.com/cloudflare/vinext)
+[![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4-0ea5e9.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-components-111111.svg?logo=shadcnui&logoColor=white)](https://ui.shadcn.com)
+[![Drizzle](https://img.shields.io/badge/Drizzle-migrations-1f2420.svg?logo=drizzle&logoColor=c5f74f)](https://orm.drizzle.team)
+[![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite%20or%20D1-003b57.svg?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
+[![Docker](https://img.shields.io/badge/Docker-image%20and%20compose-2496ed.svg?logo=docker&logoColor=white)](Dockerfile)
 
 React 19 and TypeScript on [Vinext](https://github.com/cloudflare/vinext) (the
 Next.js App Router API on Vite), [shadcn/ui](https://ui.shadcn.com) with
@@ -263,6 +408,26 @@ folder on disk behind the same interfaces, with no extra dependencies.
 | `build/`, `scripts/` | Hosting plugin and starter scripts from the Sites tooling |
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the longer version of this table.
+
+## Not built yet
+
+These are gaps we know about, not promises. If one of them matters to you, open
+an issue or a pull request.
+
+- Email delivery for invitations and password links (today you pass the link
+  on yourself).
+- Single sign-on and two-step sign-in for the standalone server.
+- Removing a member together with their records.
+- Paging for large workspaces.
+- Calendar and messaging integrations.
+- More than one workspace per standalone server.
+- Testing on arm64 servers.
+
+Issues are labelled by area. The ones that are ready to pick up are marked
+[good first issue](https://github.com/olano-ai/sales-studio/labels/good%20first%20issue)
+or [help wanted](https://github.com/olano-ai/sales-studio/labels/help%20wanted),
+and larger ideas under consideration are marked
+[roadmap](https://github.com/olano-ai/sales-studio/labels/roadmap).
 
 ## Documentation
 
@@ -286,6 +451,17 @@ background, not as a description of the software.
 - [Architecture decisions](docs/08-architecture-decisions.md)
 - [Sources and open decisions](docs/09-sources-and-open-decisions.md)
 
+## Security and privacy
+
+This software stores personal data about leads and, if you use recording, audio
+and video of real people. If you run it for a team, you are responsible for
+recording consent, retention, access, and the law that applies where you work.
+The application gives you some of the controls (consent checkboxes, deletion,
+do-not-contact, roles) but it does not make a deployment compliant on its own.
+
+[SECURITY.md](SECURITY.md) explains how to report a vulnerability privately,
+what the application enforces, and what is left to the person deploying it.
+
 ## Contributing
 
 Bug reports and small, focused pull requests are welcome. Start with
@@ -300,3 +476,12 @@ own licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The licence covers the code. It does not grant a right to use the Olano name or
 logo for your own product or service; the same file says more about that.
+
+<div align="center">
+<br>
+
+**If Sales Studio is useful to you, a star helps other teams find it.**
+
+<sub>Built by <a href="https://olano.ai">Olano</a>.</sub>
+
+</div>
