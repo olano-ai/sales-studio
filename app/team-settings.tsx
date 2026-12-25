@@ -455,9 +455,11 @@ export function WorkspaceSettings({
             <details className="connection-help">
               <summary>How to enable the AI connection</summary>
               <p>
-                Ask ChatGPT to enable OpenAI Developers and connect an API key
-                to this site. API usage is billed separately. No key is stored
-                in your browser.
+                {state.account
+                  ? "Set OPENAI_API_KEY on the server. With Docker, put it in the .env file next to the Compose file and run docker compose up -d again."
+                  : "Ask ChatGPT to enable OpenAI Developers and connect an API key to this site."}{" "}
+                API usage is billed separately. No key is stored in your
+                browser.
               </p>
             </details>
           )}

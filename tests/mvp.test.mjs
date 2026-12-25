@@ -70,6 +70,7 @@ const storage = {
     const bytes = item.bytes.slice(offset, offset + length);
     return {
       size: bytes.length,
+      arrayBuffer: async () => bytes.buffer,
       body: new ReadableStream({
         start(c) {
           c.enqueue(bytes);
@@ -580,6 +581,147 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
       );
       assert.equal(response.status, 503);
       assert.match((await response.json()).error, /not connected/i);
+    },
+  );
+  await t.test(
+    "AI requests use current models and settings, and keep saved work when they fail",
+    async () => {
+      const calls = [];
+      let reply;
+      const realFetch = globalThis.fetch,
+        realError = console.error,
+        logged = [];
+      console.error = (...line) => logged.push(line.join(" "));
+      globalThis.fetch = async (url, options) => {
+        calls.push({ url: String(url), body: options.body });
+        return reply();
+      };
+      env.OPENAI_API_KEY = "test-key";
+      const ask = async (body, status = 200) => {
+        const response = await ai.POST(
+          new Request(origin + "/api/ai", {
+            method: "POST",
+            headers: { origin, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        );
+        const data = await response.json();
+        assert.equal(response.status, status, JSON.stringify(data));
+        return data.record ?? data;
+      };
+      const answer = (content) => () =>
+        Response.json({
+          choices: [{ message: { content: JSON.stringify(content) } }],
+        });
+      const saved = async (recordId) =>
+        (await state()).records.find((r) => r.id === recordId);
+      try {
+        let practice = await send({
+          action: "create_session",
+          data: {
+            title: "AI practice",
+            leadId: adviserLead.id,
+            mode: "practice",
+            consent: true,
+            consentName: "Adviser",
+            aiConsent: true,
+          },
+        });
+        await media.PUT(
+          new Request(
+            `${origin}/api/media/${practice.id}?channel=video&part=0`,
+            {
+              method: "PUT",
+              headers: { origin, "content-type": "video/webm" },
+              body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]),
+            },
+          ),
+          { params: Promise.resolve({ id: practice.id }) },
+        );
+        practice = await send({
+          action: "finish_session",
+          id: practice.id,
+          duration: 60,
+          videoParts: 1,
+          audioParts: 0,
+        });
+        practice = await send({
+          action: "save_transcript",
+          id: practice.id,
+          revision: practice.revision,
+          transcript: "Typed by hand.",
+          source: "live",
+          segments: [{ text: "Typed by hand.", start: 0, end: 2 }],
+        });
+
+        // Silence comes back as empty text and must not replace the transcript.
+        reply = () => Response.json({ text: " " });
+        const refused = await ask(
+          { action: "transcribe", id: practice.id },
+          422,
+        );
+        assert.match(refused.error, /no speech/i);
+        assert.equal((await saved(practice.id)).transcript, "Typed by hand.");
+
+        reply = () => Response.json({ text: sampleText });
+        practice = await ask({ action: "transcribe", id: practice.id });
+        const upload = calls.at(-1);
+        assert.match(upload.url, /\/audio\/transcriptions$/);
+        assert.equal(upload.body.get("model"), "gpt-transcribe");
+        assert.equal(upload.body.get("response_format"), "json");
+        assert.equal(upload.body.get("file").name, "recording.webm");
+        assert.equal(practice.transcript, sampleText);
+        assert.equal(practice.transcriptSource, "provider");
+        assert.deepEqual(practice.segments, []);
+
+        const labels = ["Opening", "Discovery", "Clarity", "Checking", "Next"];
+        reply = answer({
+          summary: "Clear.",
+          strengths: ["A clear purpose."],
+          improvements: ["Ask one more question."],
+          dimensions: labels.map((label, i) => ({
+            label,
+            score: 60 + i * 5,
+            reason: "Quoted words.",
+          })),
+        });
+        practice = await ask({ action: "coach", id: practice.id });
+        assert.equal(practice.report.method, "ai");
+        assert.equal(practice.report.score, 70);
+        assert.deepEqual(practice.report.annotations, []);
+        const request = JSON.parse(calls.at(-1).body);
+        assert.equal(request.model, "gpt-6-luna");
+        assert(request.max_completion_tokens > 0);
+        // gpt-6-luna refuses a request that carries either of these.
+        assert(!("max_tokens" in request));
+        assert(!("temperature" in request));
+
+        env.OPENAI_MODEL = "another-model";
+        await ask({ action: "coach", id: practice.id });
+        assert.equal(JSON.parse(calls.at(-1).body).model, "another-model");
+
+        // A refusal from the provider leaves the saved review alone.
+        reply = () => Response.json({ error: {} }, { status: 400 });
+        await ask({ action: "coach", id: practice.id }, 502);
+        assert.equal((await saved(practice.id)).report.score, 70);
+        // So does a reply that never comes, and it is not reported as a save.
+        reply = () => {
+          throw new DOMException("Timed out", "TimeoutError");
+        };
+        const late = await ask({ action: "coach", id: practice.id }, 502);
+        assert.match(late.error, /AI service could not finish/);
+        await ask({ action: "transcribe", id: practice.id }, 502);
+        assert.equal((await saved(practice.id)).transcript, sampleText);
+        // The log says why, without the key.
+        assert(logged.some((line) => /failed: 400/.test(line)));
+        assert(logged.some((line) => /failed: TimeoutError/.test(line)));
+        assert(!logged.join().includes("test-key"));
+      } finally {
+        console.error = realError;
+        globalThis.fetch = realFetch;
+        delete env.OPENAI_API_KEY;
+        delete env.OPENAI_MODEL;
+      }
     },
   );
 });

@@ -17,7 +17,8 @@ software is an early prototype and has not had a security audit.
   later, will do. It was tested on x86-64.
 - For a server on the internet: a domain name that points at it, so that the
   connection can be encrypted. Passwords and customer data must not travel
-  over plain HTTP outside a private network.
+  over plain HTTP outside a private network, and browsers only allow recording
+  over HTTPS or on `localhost`.
 - Very little else. In our test the server used about 90 MB of memory with a
   small workspace, and the Docker image is about 420 MB. Disk use is the
   recordings your team uploads, up to 120 MB per session.
@@ -61,7 +62,10 @@ directly.
 ## Install with Docker on a private network
 
 `compose.yaml` runs Sales Studio alone and publishes it on port 3000 over plain
-HTTP. Use it to try the application, on a network you trust, or behind a
+HTTP. Browsers allow recording over plain HTTP on `localhost` only, so from
+any other computer you can upload a file but not record, and the Copy buttons
+do nothing. Use it to try the
+application, on a network you trust, or behind a
 reverse proxy you already run (see
 [Behind your own reverse proxy](#behind-your-own-reverse-proxy)).
 
@@ -226,8 +230,12 @@ them.
 | `SALES_STUDIO_DATA_DIR` | Where the database and uploads are kept. | `./data`, or `/data` in the Docker image |
 | `PORT`, `HOST` | What the server listens on. | `3000`, `0.0.0.0` |
 | `SALES_STUDIO_PORT` | `compose.yaml` only: the port published on the server. `127.0.0.1:3000` keeps it private to the machine. | `3000` |
-| `OPENAI_API_KEY` | Switches on the optional AI actions. Calls are billed to your OpenAI account, and what each action sends to OpenAI is listed in [SECURITY.md](../SECURITY.md). | Off |
-| `OPENAI_MODEL` | The model for the text actions. | `gpt-4.1-mini` |
+| `OPENAI_API_KEY` | Switches on the optional AI actions. Calls are billed to your OpenAI account. Docker Compose also picks up a key already set in the terminal you start it from; Workspace settings shows "AI connected" when one is in use. What each action sends to OpenAI is listed in [SECURITY.md](../SECURITY.md). | Off |
+| `OPENAI_MODEL` | The model for the text actions. It has to accept OpenAI's `max_completion_tokens` setting and JSON output. Remove a line that sets `gpt-4.1-mini`, `gpt-4.1`, `gpt-4o` or `gpt-4o-mini`, which OpenAI retires on 14 January 2027. Transcription always uses `gpt-transcribe`. | `gpt-6-luna` |
+
+After changing `.env`, run `docker compose up -d` again, with the same `-f`
+file if you use one. `docker compose restart` keeps the old values. If an AI
+action fails, the log says what OpenAI answered.
 
 A wrong `SALES_STUDIO_URL` or a data directory that cannot be written to stops
 the server at start, with the reason in the log.

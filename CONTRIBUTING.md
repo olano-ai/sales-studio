@@ -7,7 +7,8 @@ you spend time on it.
 
 ## Getting started
 
-You need Node.js 22.13 or later. The pnpm version is pinned in `package.json`;
+You need Node.js 22.16 or later. (`pnpm dev` runs on 22.13, but the tests and
+the standalone server do not.) The pnpm version is pinned in `package.json`;
 Corepack installs it for you.
 
 ```bash
