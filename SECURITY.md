@@ -115,11 +115,15 @@ screenshots of conversations.
   your jurisdiction and your organisation require. The consent box in the
   interface records that you said so; it does not check it.
 - Decide how long recordings and records are kept, and delete them when that
-  period ends. There is no retention job, export or account-removal flow yet.
+  period ends. In the application you can delete a session with its recording
+  and transcript, but not a lead, follow-up, outline or product note. There is
+  no retention job or data export yet, and removing a person's access keeps
+  their records.
 - When the OpenAI connection is on, each AI action sends what it works on to
   OpenAI under your API account and its data terms: the recording for
-  transcription, the transcript for coaching, the lead's profile for a meeting
-  outline, and the lead's first name with the follow-up context for a draft.
+  transcription, the transcript for coaching, the lead's profile, the meeting
+  goal and any selected product notes for a meeting outline, and the lead's
+  first name with the follow-up's title and context for a draft.
 - Keep `OPENAI_API_KEY` in the host's secret store, in the server's `.env`
   file, or in a local `.dev.vars` file. Never commit it.
 - On ChatGPT Sites, review who can open the site. Team membership inside the

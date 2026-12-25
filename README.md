@@ -186,10 +186,18 @@ application and are labelled as examples in the interface.
 
 With an OpenAI API key configured on the server you also get transcription,
 richer meeting outlines, transcript coaching and follow-up drafts. Text actions
-default to `gpt-4.1-mini` (change it with `OPENAI_MODEL`), transcription uses
-`whisper-1`, calls are billed to your OpenAI account, and the server allows at
-most 30 AI requests per workspace per day. Without a key, everything else still
-works.
+default to `gpt-6-luna` (change it with `OPENAI_MODEL`), transcription uses
+`gpt-transcribe`, calls are billed to your OpenAI account, and the server allows
+at most 30 AI requests per workspace per day. Without a key, everything else
+still works.
+
+`gpt-transcribe` returns text without times, so a review of an AI transcript has
+no timed moments to jump to. A review
+of the browser's live captions does, until you edit the text.
+
+Docker Compose also passes in an `OPENAI_API_KEY` that is already set in your
+terminal. Workspace settings says "AI connected" when a key is in use and
+"Guided tools ready" when none is.
 
 ## Quick start
 
@@ -230,14 +238,21 @@ was tested on x86-64. Use HTTPS for anything beyond a private network.
   measure of ability.
 
 It is not tied to one industry. The lead profile, the guided outline, the
-checklist and the examples that ship with it are deliberately general.
+checklist and the examples that ship with it are deliberately general. Money is
+shown in Singapore dollars.
 
 Limits worth knowing before you try it:
 
+- Recording needs HTTPS or `localhost`, because browsers do not give a page on a
+  plain `http://` address the camera or microphone. Uploading a file works
+  either way. The Copy buttons need the same; select the text instead.
 - Recording runs in the foreground only and stops at 20 minutes. Keep the page
   open while you record and upload.
 - Uploads are limited to 100 MB per file (120 MB for video and audio together).
-  Transcription accepts at most 12 MB of audio.
+  Transcription accepts at most 12 MB: the microphone track of a recording made
+  in the app, or the whole file if you uploaded one.
+- Practice sessions and meetings can be deleted. Leads, follow-ups, outlines and
+  product notes cannot be yet, and there is no data export.
 - A workspace read returns every record the person may see. That suits a small
   pilot, not a large CRM.
 - There are no native mobile apps, no background recording, no calendar or
@@ -322,8 +337,8 @@ boundary. The standalone server is the supported way to run it yourself.
 
 ## Develop it locally
 
-You need Node.js 22.13 or later (22.16 for the standalone server). The pnpm
-version is pinned in `package.json`, and Corepack (shipped with Node.js 22)
+You need Node.js 22.13 or later (22.16 for the tests and the standalone server).
+The pnpm version is pinned in `package.json`, and Corepack (shipped with Node.js 22)
 installs it for you.
 
 ```bash
@@ -421,6 +436,7 @@ an issue or a pull request.
   on yourself).
 - Single sign-on and two-step sign-in for the standalone server.
 - Removing a member together with their records.
+- Deleting a lead, follow-up, outline or product note, and exporting data.
 - Paging for large workspaces.
 - Calendar and messaging integrations.
 - More than one workspace per standalone server.
@@ -459,8 +475,9 @@ background, not as a description of the software.
 This software stores personal data about leads and, if you use recording, audio
 and video of real people. If you run it for a team, you are responsible for
 recording consent, retention, access, and the law that applies where you work.
-The application gives you some of the controls (consent checkboxes, deletion,
-do-not-contact, roles) but it does not make a deployment compliant on its own.
+The application gives you some of the controls (consent checkboxes, deleting
+a recorded session, do-not-contact, roles) but it does not make a deployment
+compliant on its own.
 
 [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately,
 what the application enforces, and what is left to the person deploying it.

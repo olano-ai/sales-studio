@@ -1078,6 +1078,14 @@ function SessionReview({
                   </Busy>
                 )}
               </div>
+              {state.aiEnabled &&
+                session.hasMedia &&
+                session.segments.length > 0 && (
+                  <p className="helper-text">
+                    Transcribing the recording replaces this text and removes
+                    its timed moments.
+                  </p>
+                )}
             </div>
           </TabsContent>
           <TabsContent value="notes">
