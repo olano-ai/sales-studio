@@ -612,9 +612,7 @@ function AppSidebar({
           <span>
             <strong>{state.user.name}</strong>
             <small>
-              {state.user.role === "manager"
-                ? "Team manager"
-                : "Insurance adviser"}
+              {state.user.role === "manager" ? "Team manager" : "Sales adviser"}
             </small>
           </span>
           <ChevronRight size={14} />
@@ -1122,12 +1120,11 @@ function LeadForm({
       name: lead?.name || "",
       email: lead?.email || "",
       phone: lead?.phone || "",
-      age: lead?.age?.toString() || "",
-      income: lead?.income?.toString() || "",
+      company: lead?.company || "",
       budget: lead?.budget?.toString() || "",
       goals: lead?.goals || "",
-      existingCover: lead?.existingCover || "",
-      dependants: lead?.dependants || "",
+      currentSituation: lead?.currentSituation || "",
+      stakeholders: lead?.stakeholders || "",
       notes: lead?.notes || "",
       stage: lead?.stage || "New",
       lastContact: lead?.lastContact || "",
@@ -1146,8 +1143,6 @@ function LeadForm({
     try {
       const data = {
         ...form,
-        age: form.age === "" ? null : Number(form.age),
-        income: form.income === "" ? null : Number(form.income),
         budget: form.budget === "" ? null : Number(form.budget),
       };
       const r = await mutate<Lead>({
@@ -1220,33 +1215,14 @@ function LeadForm({
                 placeholder="+65 ..."
               />
             </Field>
-            <Field label="Age">
+            <Field label="Company or organisation">
               <Input
-                type="number"
-                min={18}
-                max={110}
-                value={form.age}
-                onChange={(e) => value("age", e.target.value)}
+                value={form.company}
+                onChange={(e) => value("company", e.target.value)}
                 placeholder="Optional"
               />
             </Field>
-            <Field label="Dependants">
-              <Input
-                value={form.dependants}
-                onChange={(e) => value("dependants", e.target.value)}
-                placeholder="Only what they shared"
-              />
-            </Field>
-            <Field label="Monthly income (SGD)">
-              <Input
-                type="number"
-                min={0}
-                value={form.income}
-                onChange={(e) => value("income", e.target.value)}
-                placeholder="Optional"
-              />
-            </Field>
-            <Field label="Comfortable monthly budget (SGD)">
+            <Field label="Budget (SGD)">
               <Input
                 type="number"
                 min={0}
@@ -1261,15 +1237,22 @@ function LeadForm({
               rows={2}
               value={form.goals}
               onChange={(e) => value("goals", e.target.value)}
-              placeholder="Protecting their family, reviewing current cover…"
+              placeholder="What they want to achieve, and by when…"
             />
           </Field>
-          <Field label="Existing cover / policies">
+          <Field label="What do they use today?">
             <Textarea
               rows={2}
-              value={form.existingCover}
-              onChange={(e) => value("existingCover", e.target.value)}
-              placeholder="Summarise confirmed information; avoid policy numbers."
+              value={form.currentSituation}
+              onChange={(e) => value("currentSituation", e.target.value)}
+              placeholder="Summarise what they told you; avoid account numbers."
+            />
+          </Field>
+          <Field label="Who else is involved?">
+            <Input
+              value={form.stakeholders}
+              onChange={(e) => value("stakeholders", e.target.value)}
+              placeholder="Other people who are part of the decision"
             />
           </Field>
           <div className="form-grid">
@@ -1314,7 +1297,7 @@ function LeadForm({
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="e.g. Policy issued and acceptance confirmed"
+                placeholder="e.g. Contract signed and deposit received"
               />
             </Field>
           )}
@@ -1394,16 +1377,20 @@ function LeadDetail({
         </div>
         <div className="profile-facts">
           <div>
-            <small>Age</small>
-            <strong>{lead.age ?? "Not shared"}</strong>
+            <small>Company</small>
+            <strong>{lead.company || "Not shared"}</strong>
           </div>
           <div>
-            <small>Monthly income</small>
-            <strong>{money(lead.income)}</strong>
-          </div>
-          <div>
-            <small>Monthly budget</small>
+            <small>Budget</small>
             <strong>{money(lead.budget)}</strong>
+          </div>
+          <div>
+            <small>Last contact</small>
+            <strong>
+              {lead.lastContact
+                ? new Date(lead.lastContact).toLocaleDateString()
+                : "Not yet"}
+            </strong>
           </div>
           <div>
             <small>Next meeting</small>
@@ -1418,14 +1405,14 @@ function LeadDetail({
         <p className="profile-prose">
           {lead.goals || "Their priorities are still to be explored."}
         </p>
-        <h3>Existing cover</h3>
+        <h3>What they use today</h3>
         <p className="profile-prose">
-          {lead.existingCover || "Confirm in your next conversation."}
+          {lead.currentSituation || "Confirm in your next conversation."}
         </p>
-        {lead.dependants && (
+        {lead.stakeholders && (
           <>
-            <h3>Dependants</h3>
-            <p className="profile-prose">{lead.dependants}</p>
+            <h3>Who else is involved</h3>
+            <p className="profile-prose">{lead.stakeholders}</p>
           </>
         )}
         {lead.notes && (

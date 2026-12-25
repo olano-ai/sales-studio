@@ -153,7 +153,7 @@ export default function Preparation({
           )}
           <p className="helper-text">
             Guided outlines use the facts you enter. Review everything before
-            presenting. Product advice needs a full needs assessment.
+            presenting. Check product claims against current material.
           </p>
           <div className="saved-preps">
             <span className="eyebrow">SAVED PREPARATION</span>
@@ -378,7 +378,7 @@ export default function Preparation({
               <div className="outline-preview">
                 {[
                   "Understand what matters",
-                  "Review their current cover",
+                  "Review what they use today",
                   "Ask the right questions",
                   "Agree on the next step",
                 ].map((s, i) => (
@@ -472,7 +472,7 @@ export function SlideCard({
       <div className="slide-body">
         <span className="eyebrow">
           {index === 0
-            ? "YOUR PROTECTION, YOUR PRIORITIES"
+            ? "YOUR GOALS, YOUR PRIORITIES"
             : `CONVERSATION ${String(index + 1).padStart(2, "0")}`}
         </span>
         <h2>{slide.title}</h2>

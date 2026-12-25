@@ -78,12 +78,12 @@ Do not cache tenant/customer pages globally. Any cache key must include organisa
 
 ## 5. API contracts
 
-Version JSON endpoints under `/api/v1`; forms may call server actions that delegate to the same service. All IDs are untrusted. Default list page is 25, maximum 100; use stable cursor pagination for timelines. ISO UTC timestamps cross the API; dates without time such as premium due dates remain date values with business timezone context.
+Version JSON endpoints under `/api/v1`; forms may call server actions that delegate to the same service. All IDs are untrusted. Default list page is 25, maximum 100; use stable cursor pagination for timelines. ISO UTC timestamps cross the API; dates without time such as payment due dates remain date values with business timezone context.
 
 | Endpoint / command | Contract and business rule |
 | --- | --- |
 | `POST /organisations`, `POST /invitations`, `POST /invitations/accept` | Verified identity; invitation role/team determined server-side |
-| `GET/POST /contacts`, `PATCH /contacts/:id` | User scope and revision check; restricted financial facts use separate authorised payload |
+| `GET/POST /contacts`, `PATCH /contacts/:id` | User scope and revision check; restricted budget and commercial details use separate authorised payload |
 | `POST /contacts/:id/reassign` | Manager authority over source and destination; transactional dossier transfer |
 | `POST /contacts/imports`, `POST /contacts/imports/:id/confirm` | Preview token binds validated rows and target owner; safe row errors |
 | `POST /opportunities/:id/transition` | Allowed stage, expected revision, reason/evidence, next action, idempotency key |
@@ -99,7 +99,7 @@ Version JSON endpoints under `/api/v1`; forms may call server actions that deleg
 | `GET /jobs/:id`, `POST /jobs/:id/retry`, `POST /jobs/:id/cancel` | Same tenant/owner visibility as source; retry budget; cancellation best-effort for in-flight provider work |
 | `GET /team/metrics`, `GET /reports/:id` | Current scope, filter validation, metric definitions, provenance |
 | `POST /privacy-requests`, `POST /assets/:id/delete` | Verified request, hold checks, deletion workflow; no unaudited hard delete |
-| `POST /policies/:id/schedule` (P7) | Sourced schedule, revision, preserve settled instalments |
+| `POST /agreements/:id/schedule` (P7) | Sourced schedule, revision, preserve settled instalments |
 
 Errors: stable machine code, safe user message, field errors where appropriate, and correlation ID. Use 401 for unauthenticated; return consistent 404 for inaccessible resource IDs; 403 for an unavailable action on a visible record; 409 for stale revision/duplicate conflicting operation; 422 for domain validation; 429 for throttling; 503 for temporary dependencies. Never return another tenant's identity through conflict details.
 
@@ -107,7 +107,7 @@ Long-running commands return `202 { jobId, statusUrl }`. Jobs are polled with ba
 
 ## 6. Background work and event handling
 
-Use database functions to commit domain changes, append the activity event, and enqueue the job in one transaction. Queue payloads contain references and a schema version, not complete transcripts or customer financial data. An application `jobs` record tracks input version/hash, requester, organisation/team, stage, attempt, progress, heartbeat, reserved usage, and error.
+Use database functions to commit domain changes, append the activity event, and enqueue the job in one transaction. Queue payloads contain references and a schema version, not complete transcripts or customer budget and commercial details. An application `jobs` record tracks input version/hash, requester, organisation/team, stage, attempt, progress, heartbeat, reserved usage, and error.
 
 Default processing stages: validate upload -> scan -> normalise -> transcribe -> confirm speakers where needed -> analyse -> validate outputs -> save report -> notify. Each stage has an idempotency key and immutable output reference. Workers extend a visibility lease during work, commit stage output before acknowledgement, and safely reprocess after a crash. Design for at-least-once processing despite queue-specific delivery wording. [Queue reference](09-sources-and-open-decisions.md#s07-durable-queues).
 
@@ -115,7 +115,7 @@ Retry transient timeouts, 429s, and 5xx with jittered backoff and per-provider l
 
 Scheduler: poll due internal tasks every minute, select with database locks, enqueue using unique `(task_id, schedule_revision, reminder_kind)` keys, and recheck current state before delivery. Worker downtime triggers bounded catch-up rather than a flood. All customer sends are absent from the MVP job types.
 
-Record domain events such as `contact.created`, `contact.reassigned`, `opportunity.stage_changed`, `presentation.approved`, `session.uploaded`, `report.ready`, `task.completed`, `policy.confirmed`, and `asset.deleted`. Each has tenant, aggregate ID/revision, actor, happened-at, recorded-at, schema version, and minimal payload. Never count an AI-generated action as an executed customer action.
+Record domain events such as `contact.created`, `contact.reassigned`, `opportunity.stage_changed`, `presentation.approved`, `session.uploaded`, `report.ready`, `task.completed`, `agreement.confirmed`, and `asset.deleted`. Each has tenant, aggregate ID/revision, actor, happened-at, recorded-at, schema version, and minimal payload. Never count an AI-generated action as an executed customer action.
 
 ## 7. Optional Olano integration
 

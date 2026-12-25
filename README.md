@@ -9,7 +9,9 @@
 **Prepare the meeting. Practise the pitch. Follow up with context.**
 
 The open-source, self-hosted workspace that helps a sales team get better at
-conversations, and keep track of them.
+conversations, and keep track of them. For any team that sells by talking to
+people: property, lending, software, services, or a sales department in any
+industry.
 
 [![CI](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4f.svg)](LICENSE)
@@ -101,7 +103,7 @@ flowchart LR
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/lead.webp" alt="A lead's profile opened over the list of leads: age, income, budget, next meeting, what matters to them, existing cover, and buttons to prepare a meeting, record a session or plan a follow-up." width="100%">
+<img src="docs/assets/lead.webp" alt="A lead's profile opened over the list of leads: company, budget, last contact, next meeting, what matters to them, what they use today, who else is involved, and buttons to prepare a meeting, record a session or plan a follow-up." width="100%">
 
 **Leads and customers**
 
@@ -220,14 +222,15 @@ was tested on x86-64. Use HTTPS for anything beyond a private network.
 
 - It does not analyse faces, infer emotions, predict buying intent, or score
   people for employment decisions.
-- It does not produce insurance quotes, coverage claims, or suitability advice.
+- It does not produce price quotes, product claims, or advice on what a customer
+  should buy.
 - It does not send anything on a person's behalf. Drafts are for a human to
   review and send.
 - The checklist rating matches phrases. It is a coaching aid, not AI and not a
   measure of ability.
 
-It was built first for insurance advisers, so the example data and wording lean
-that way, but nothing in the loop is specific to one industry.
+It is not tied to one industry. The lead profile, the guided outline, the
+checklist and the examples that ship with it are deliberately general.
 
 Limits worth knowing before you try it:
 
