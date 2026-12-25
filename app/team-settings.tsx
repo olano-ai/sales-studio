@@ -465,7 +465,7 @@ export function WorkspaceSettings({
           )}
           <p className="helper-text">
             Ratings are coaching aids. They do not assess facial expressions,
-            emotions, product suitability, or employment performance.
+            emotions, product fit, or employment performance.
           </p>
         </section>
         {state.account && (
@@ -608,7 +608,7 @@ export function WorkspaceSettings({
             )}
           </div>
           <p className="muted">
-            Add verified facts from your agency&apos;s current product
+            Add verified facts from your company&apos;s current product
             materials. Select them when preparing a meeting.
           </p>
           {products.length ? (
@@ -831,8 +831,8 @@ export function WorkspaceSettings({
           <DialogHeader>
             <DialogTitle>Add product reference notes</DialogTitle>
             <DialogDescription>
-              Use current authorised materials. No premium or policy
-              recommendation is generated from these notes alone.
+              Use current approved materials. No price or product recommendation
+              is generated from these notes alone.
             </DialogDescription>
           </DialogHeader>
           <Field label="Product name">
@@ -841,7 +841,7 @@ export function WorkspaceSettings({
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
           </Field>
-          <Field label="Insurer / provider">
+          <Field label="Supplier or brand">
             <Input
               value={form.provider}
               onChange={(e) => setForm({ ...form, provider: e.target.value })}

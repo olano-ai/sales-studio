@@ -19,12 +19,12 @@ Status: first implementation, 14 September 2026. This document narrows the origi
 | Sign-up / workspace | ChatGPT identity on Sites, or built-in email and password accounts on the standalone server; automatic first workspace; email-bound, hashed, expiring invitations; manager/adviser permissions; on the standalone server, owner-made password links and removal of a teammate's access | SSO, two-step sign-in, email delivery, deleting a member with their records, multiple-workspace switcher |
 | Overview | Actual stored counts; upcoming dates; due tasks; actionable preparation/practice cards | Revenue forecasts and fabricated conversion predictions |
 | Leads / customers | Profile, ownership on creation, stage, confirmed won transition, contact preference, search/filter, history | Bulk import, reassignment workflow, deduplication, multiple opportunities per contact |
-| Preparation | Deterministic personal outline; editable slides; notes; explicit review; presentation; browser print/PDF | Automatic recommendations, licensed product catalogue integration, verified quote engine, public share links |
+| Preparation | Deterministic personal outline; editable slides; notes; explicit review; presentation; browser print/PDF | Automatic recommendations, product catalogue integration, verified quote engine, public share links |
 | Practice / meetings | Foreground camera/audio; upload; consent; linked slide navigation timestamps; private media; notes; deletion | Background capture, video-call integrations, multi-party diarisation, native apps |
 | Coaching | Manual transcript; optional browser captions; checklist rating; suggestions; segment timestamps if supplied; manager comments | Facial/emotion analysis, employee suitability scoring, verified audiovisual performance measurement |
 | Follow-ups | Tasks/dates/status, context text, screenshot storage, editable drafts, copy, manual sent log | OCR, message ingestion, automatic sends, calendar integrations |
 | Team / progress | Workspace-scoped activity, adviser filter, practice chart and accessible score table | Validated benchmark scoring, employment evaluation, advanced cohort analytics |
-| Customer servicing | Won contacts retain their history and tasks | Premium collection, renewal schedules, payment reconciliation |
+| Customer servicing | Won contacts retain their history and tasks | Billing, renewal schedules, payment reconciliation |
 
 All seeded contacts and reports are fictional and labelled. Generated work linked to an example lead is removed with that lead when the manager removes examples. Real unrelated records remain.
 
@@ -69,7 +69,9 @@ JSON records reduce migration work in the first prototype. Every write still val
 
 A contact's `Won` stage determines the Customers view. This preserves one contact ID across all activities. A real sale needs a user-entered confirmation; a coaching score never moves a sale to Won.
 
-The money fields currently use **SGD** and monthly values; the sample market and currency are assumptions to confirm. The profile is for an adult policyholder. There is no health-data collection, premium processing, or suitability engine.
+The budget field currently uses **SGD**; the sample market and currency are assumptions to confirm. A lead profile holds a name, contact details, an optional company, a budget, what matters to the person, what they use today, who else is involved, and notes. It is not tied to one industry. There is no payment processing and no recommendation engine.
+
+Leads saved by earlier versions are read into these fields. Two fields had other names and keep their text. Age and monthly income, which are no longer fields, are kept as a line in the notes. The next save stores the lead in the new shape.
 
 ### Recording persistence
 
@@ -83,7 +85,7 @@ Capture is held in browser memory before upload, with a 20-minute stop and an ap
 
 ### Available without an API key
 
-- Guided preparation uses confirmed profile values, goals, and selected reviewed notes. Unknown information stays as questions. It does not choose a policy or invent prices.
+- Guided preparation uses confirmed profile values, goals, and selected reviewed notes. Unknown information stays as questions. It does not choose a product or invent prices.
 - The checklist detects five conversation habits using explicit phrases: opening/purpose, discovery, explanation, checking understanding, next step.
 - Each phrase match is 80 and a non-match 30; the displayed score is their mean. It is a simple coaching aid, not a calibrated capability measure. Text under 50 words has no overall rating.
 - Word count, filler count, question count and estimated words/minute are transcript-derived. Meeting estimates can mix speakers and include silence; they are not adviser speech-rate measurements.
@@ -108,7 +110,7 @@ Text calls default to `gpt-6-luna`; `OPENAI_MODEL` can change that to a chat mod
 
 Session AI requires both recording and AI permission. Transcription/coaching re-check permission and source revision before persisting results. Transcript editing clears the old review. Withdrawing permission blocks playback/new analysis and clears the report; deletion separately removes the file. The two actions are deliberately explicit.
 
-This version does not analyse facial expressions, infer emotions, recognise identity, assess insurance suitability, predict buying intent, or automate employment decisions.
+This version does not analyse facial expressions, infer emotions, recognise identity, assess whether a product suits a customer, predict buying intent, or automate employment decisions.
 
 ## 6. Access and security implementation
 
@@ -145,14 +147,14 @@ Run `pnpm typecheck`, `pnpm test`, and the supported Sites production build. The
 
 The suite covers unauthenticated rejection, stable workspace creation, clearly labelled examples, stale-write prevention, Origin rejection, cross-workspace and cross-adviser isolation, invitation email/role/redemption, manager visibility, guided-outline review/edit lifecycle, unsafe source URLs, consent, live-meeting linkage, idempotent media parts, incomplete upload rejection, byte-range playback, checklist limitations, transcript invalidation, withdrawal and deletion, screenshot evidence, do-not-contact, confirmed customer conversion, example cleanup, and the AI requests: the models and settings sent, and saved work kept when a call fails or finds no speech.
 
-The production build, TypeScript check, and all 14 route scenarios (15 test results including the parent suite) pass. The route test suite is part of the repository; its AI scenario uses canned replies, so no test needs a key. The real OpenAI requests described in section 5 were run by hand. No device camera/microphone session, cloud-browser visual test, or multi-account hosting-access test is represented as completed. Browser/OS capture support must be checked with the intended phones before a pilot; an upload or transcript-only path remains available.
+The production build, TypeScript check, and all 15 route scenarios (16 test results including the parent suite) pass. The route test suite is part of the repository; its AI scenario uses canned replies, so no test needs a key. The real OpenAI requests described in section 5 were run by hand. No device camera/microphone session, cloud-browser visual test, or multi-account hosting-access test is represented as completed. Browser/OS capture support must be checked with the intended phones before a pilot; an upload or transcript-only path remains available.
 
 The standalone server has its own suite, `tests/standalone.test.mjs` (25 tests), which runs the storage adapters, the accounts and the same route handlers on a real SQLite file and a real folder: the setup code and single first account, sign-in, throttling, session expiry, invitations, password change, password links, removal of access, simultaneous requests for the same one-time action, forged identity headers, the origin check and cookie behind an HTTPS address, recording upload and range playback from disk, and the admin command. In addition the built server was driven in a browser (first account, invitation, adviser isolation, sign-out, password links, removal of access, an upload read back from disk, phone width), restarted on the same data directory, run behind a TLS-terminating proxy, and run from the Docker image and both Compose files, including a backup and restore. Certificate issuance by Caddy for a public domain, the systemd unit and an arm64 server were not tested.
 
 ## 8. Next small increments
 
 1. Configure the OpenAI key on the deployment you will use, and try one short recording plus preparation/coaching there with explicit processing permission.
-2. Confirm currency/market and one agency's approved product materials.
+2. Confirm currency/market and one team's approved product materials.
 3. Try the complete loop on desktop and an actual iPhone/Android device; measure lost-capture and upload failure cases.
 4. Share the Site with named pilot participants and verify owner/manager/adviser boundaries using their actual accounts.
 5. Add account revocation to the hosted build, deletion and export for the remaining records, retention jobs and operational recovery before wider customer-data use.

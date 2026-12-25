@@ -51,7 +51,7 @@ Desktop: compact left navigation, workspace/team switcher, page title, search, a
 | `/app/team/[membershipId]` | One member's workload and coaching history | Assign practice |
 | `/app/products` | Approved products; authorised review workspace | Review source |
 | `/app/settings` | Account, team, permissions, privacy, usage | Save changes |
-| `/app/customers/[id]/policies` (P7) | Premium schedule, policies, servicing | Add servicing task |
+| `/app/customers/[id]/agreements` (P7) | Payment schedule, agreements, renewals | Add servicing task |
 
 Routes are illustrative product contracts. Internal route groups can change without changing these user-facing concepts. Every route and action must have a corresponding permission check.
 
@@ -65,17 +65,17 @@ Manager Today adds **Team needs attention**: advisers with overdue customer prom
 
 ### Leads and Customers
 
-Desktop table columns: name, owner where authorised, most recent open opportunity/stage, last contact, next action/due date, and source. Income is not in the default table. Search is tenant- and owner-filtered. Save useful filters: Needs first contact, Follow-up overdue, Meeting this week, and On hold.
+Desktop table columns: name, owner where authorised, most recent open opportunity/stage, last contact, next action/due date, and source. Budget is not in the default table. Search is tenant- and owner-filtered. Save useful filters: Needs first contact, Follow-up overdue, Meeting this week, and On hold.
 
 On mobile use readable cards with a name, status label, next action, and one menu. Put extended profile fields in a detail page. Board mode is optional; list is the default on phones. CSV import is available on desktop with a mobile-friendly review summary. Do not allow a drag operation to change owner or stage without persisting and displaying errors.
 
 ### Contact workspace
 
-Header: name, Prospect/Customer badge, owner, preferred channel, and next action. Tabs: Overview, Opportunities, Presentations, Meetings, Follow-ups, and Files; Policies appears when relevant. Consolidate low-use tabs into More on small screens.
+Header: name, Prospect/Customer badge, owner, preferred channel, and next action. Tabs: Overview, Opportunities, Presentations, Meetings, Follow-ups, and Files; Agreements appears when relevant. Consolidate low-use tabs into More on small screens.
 
-Overview has a short confirmed profile, missing-information prompt, and chronological timeline. Put financial facts behind an intentional expanded section. Each event shows type, author, occurred date, recorded date if different, and a link. Show practice attempts as practice, not customer activity. A visible manager-access notice appears in the file/recording area.
+Overview has a short confirmed profile, missing-information prompt, and chronological timeline. Put budget and commercial details behind an intentional expanded section. Each event shows type, author, occurred date, recorded date if different, and a link. Show practice attempts as practice, not customer activity. A visible manager-access notice appears in the file/recording area.
 
-Actions are contextual: New lead -> Plan first contact; scheduled meeting -> Prepare presentation; presentation ready -> Practise; meeting complete -> Set follow-up; issued/accepted policy -> Confirm sale.
+Actions are contextual: New lead -> Plan first contact; scheduled meeting -> Prepare presentation; presentation ready -> Practise; meeting complete -> Set follow-up; signed agreement or confirmed order -> Confirm sale.
 
 ### Presentation builder
 
@@ -119,16 +119,16 @@ Do not mix synthetic/demo data with real team reporting. A practice score should
 | --- | --- |
 | AppShell and ScopeSwitcher | All authenticated pages; manager scopes only when permitted |
 | ContactSummary / OpportunityStage | Leads, customers, tasks, presentations, sessions |
-| ActivityTimeline | Contact, opportunity, policy history |
+| ActivityTimeline | Contact, opportunity, agreement history |
 | NextActionCard / TaskEditor | Today, pipeline, follow-ups, team |
-| ProfileFact / MissingFacts | Fact-find and generation review |
+| ProfileFact / MissingFacts | Needs discovery and generation review |
 | SourceCitation / VersionBadge | Catalogue, deck, transcript, AI report |
 | Recorder / UploadRecovery | Practice and customer meetings |
 | MediaPlayer / Transcript / TimestampLink | Self-review and manager review |
 | CoachingObservation / ScoreBreakdown | Report and progress |
 | PermissionNotice / ConsentStep | Onboarding, upload, live recording |
 | EmptyState / ErrorState / JobProgress | Every asynchronous workflow |
-| AccessibleTable / FilterBar | CRM, team, catalogue, servicing |
+| AccessibleTable / FilterBar | CRM, team, catalogue, agreements |
 
 Forms save explicit revisions; do not lose text on validation errors or token refresh. Use optimistic updates only for reversible low-impact actions, with rollback. Ownership changes, closing a sale, deleting media, and approving proposals require server acknowledgement.
 
@@ -138,8 +138,8 @@ Forms save explicit revisions; do not lose text on validation errors or token re
 - Transcript/captions for recordings; no essential coaching information conveyed only through audio, colour, or a chart. Speech/camera participation is optional.
 - All screens specify loading, empty, validation error, permission denied, stale version, disconnected, processing failed, deleted, and success states where relevant.
 - Announce denied microphone/camera permission with operating-system/browser help and fallbacks. Avoid repeated permission prompts.
-- Show local time with timezone context; use readable dates, currency labels, and monthly/annual income units.
-- Sensitive pages must not put customer names/financial facts into page titles, analytics events, push notifications, or error URLs.
+- Show local time with timezone context; use readable dates, currency labels, and one-off/monthly/annual units for budgets and prices.
+- Sensitive pages must not put customer names or budget and commercial details into page titles, analytics events, push notifications, or error URLs.
 - Production service-worker caching is limited to static shell assets. Sensitive pages, reports, media, and API responses are not offline-cached.
 
 ## 6. Design deliverables and usability gate

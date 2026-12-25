@@ -131,8 +131,8 @@ pull request.
   role itself. Hiding a control in the interface is not a permission check.
 - **Be honest about what is measured.** The checklist review matches phrases; it
   is not AI and not a measure of sales ability. Do not add scoring of faces,
-  emotions, buying intent or employee suitability, and do not generate insurance
-  prices, coverage claims or suitability advice.
+  emotions, buying intent or employee suitability, and do not generate prices,
+  product claims or recommendations that no person has checked.
 - **Nothing is sent on a person's behalf.** Drafts are for a human to review and
   send. Outreach must keep respecting the do-not-contact setting.
 - **Schema changes go through migrations.** Edit `db/schema.ts`, run

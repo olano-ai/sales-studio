@@ -188,7 +188,7 @@ export default function Followups({
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Clarify the monthly budget"
+              placeholder="Clarify the budget"
             />
           </Field>
           <div className="form-grid">

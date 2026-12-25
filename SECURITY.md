@@ -107,8 +107,9 @@ and accounts.
 
 ## What you are responsible for when you deploy it
 
-The application stores personal data: names, contact details, income and budget
-figures, meeting recordings, transcripts and screenshots of conversations.
+The application stores personal data: names, contact details, budget figures,
+notes about what people told you, meeting recordings, transcripts and
+screenshots of conversations.
 
 - Tell everyone in a recording that it is being made, and get the permission
   your jurisdiction and your organisation require. The consent box in the

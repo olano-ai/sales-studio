@@ -24,19 +24,19 @@ All decisions are **Proposed for the pilot**. They capture a concrete recommende
 
 **Consequences:** Verify plan features, backup/media recovery, connection limits, regional processing, and provider terms. Add no second authentication system or migration tool without a clear need.
 
-## ADR-003. One contact, many opportunities and policies
+## ADR-003. One contact, many opportunities and agreements
 
 **Decision:** Leads and Customers are lifecycle views of one contact. Sales stages belong to opportunities. A successful first opportunity converts the relationship without replacing the contact.
 
-**Reason:** A customer may buy several policies and have many meetings. Separate person tables cause duplicated profiles and broken history.
+**Reason:** A customer may sign several agreements and have many meetings. Separate person tables cause duplicated profiles and broken history.
 
-**Consequences:** Reassignment moves the linked dossier; actor attribution remains historical. Won requires explicit evidence and does not imply confirmed premium payment.
+**Consequences:** Reassignment moves the linked dossier; actor attribution remains historical. Won requires explicit evidence and does not imply confirmed payment.
 
 ## ADR-004. Reviewed product sources and human-reviewed decks
 
-**Decision:** Generate from confirmed profile snapshots and agency-approved, versioned product materials. Sparse data yields discovery material. Customer-facing product decks require human approval of the exact revision.
+**Decision:** Generate from confirmed profile snapshots and team-approved, versioned product materials. Sparse data yields discovery material. Customer-facing product decks require human approval of the exact revision.
 
-**Reason:** Age/income alone does not define needs, affordability, existing coverage, or a complete product recommendation. Product terms change and must be traceable.
+**Reason:** A name, company, and budget alone do not define needs, affordability, what the customer uses today, or a complete product recommendation. Product terms change and must be traceable.
 
 **Alternatives:** General web search/live scraping is unsuitable as the default official product catalogue; completely manual decks miss the productivity goal.
 
@@ -80,7 +80,7 @@ All decisions are **Proposed for the pilot**. They capture a concrete recommende
 
 **Reason:** Good proximity to the first market and a clear starting location for data governance. Fits the existing Olano infrastructure direction without assuming the same deployment configuration already exists.
 
-**Consequences:** No blanket Singapore-only or compliant claim. If an agency requires stricter residency or private infrastructure, estimate a separately configured deployment before handling its data.
+**Consequences:** No blanket Singapore-only or compliant claim. If a company requires stricter residency or private infrastructure, estimate a separately configured deployment before handling its data.
 
 ## ADR-010. Sales Studio remains the system of record
 
@@ -98,10 +98,10 @@ All decisions are **Proposed for the pilot**. They capture a concrete recommende
 
 **Consequences:** No opaque close-probability score or automatic personnel action. Pilot hypotheses require measured baselines and cannot be advertised as validated results.
 
-## ADR-012. Policy servicing is an extension, not payment processing
+## ADR-012. Agreements and renewals are an extension, not payment processing
 
-**Decision:** Create minimal policy linkage at confirmed sale; add premium schedules, manual confirmations, and servicing reminders in P7. SaaS billing is a separate later commercial decision.
+**Decision:** Create minimal agreement linkage at confirmed sale; add payment schedules, manual confirmations, and renewal reminders in P7. SaaS billing is a separate later commercial decision.
 
-**Reason:** The initial value is preparation, coaching, and follow-up. Insurance premium collection/reconciliation needs additional insurer/payment integration and controls.
+**Reason:** The initial value is preparation, coaching, and follow-up. Payment collection/reconciliation needs additional supplier/payment integration and controls.
 
-**Consequences:** Premium status and policy lifecycle remain separate; user-entered payment confirmations are labelled and corrected by history. No card/bank credential storage or inferred policy lapse.
+**Consequences:** Payment status and agreement lifecycle remain separate; user-entered payment confirmations are labelled and corrected by history. No card/bank credential storage or inferred end of an agreement.
