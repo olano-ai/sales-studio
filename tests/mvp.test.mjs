@@ -677,6 +677,83 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
     },
   );
   await t.test(
+    "a malformed body, owner or revision is refused as a client error",
+    async (t) => {
+      login("manager-one", "manager@example.com");
+      const failures = t.mock.method(console, "error", () => {});
+      const before = (await state()).records;
+      const invalid = { error: "Please send a valid request." };
+      const post = (route, url, body) =>
+        route.POST(
+          new Request(origin + url, {
+            method: "POST",
+            headers: { origin, "content-type": "application/json" },
+            body,
+          }),
+        );
+      // Valid JSON, but not an object to read an action from.
+      for (const body of ["null", "[]", '"save_lead"', "5"]) {
+        const response = await post(api, "/api/studio", body);
+        assert.equal(response.status, 400, body);
+        assert.deepEqual(await response.json(), invalid, body);
+      }
+      // An owner that is not a member id is answered like an unknown member.
+      for (const memberId of [{ id: managerId }, [managerId]])
+        assert.deepEqual(
+          await send(
+            { action: "save_lead", memberId, data: { name: "Bad owner" } },
+            422,
+          ),
+          { error: "Choose a member of this team." },
+          JSON.stringify(memberId),
+        );
+      // A revision that is not a number is answered like one that is stale,
+      // even when it spells the current one.
+      for (const revision of [
+        { revision: lead.revision },
+        [lead.revision],
+        true,
+        String(lead.revision),
+      ])
+        assert.deepEqual(
+          await send(
+            {
+              action: "save_lead",
+              id: lead.id,
+              revision,
+              data: { ...lead, name: "Bad revision" },
+            },
+            409,
+          ),
+          { error: "This record changed. Refresh it and try again." },
+          JSON.stringify(revision),
+        );
+      // The AI route, once a key is configured. A body it cannot read is
+      // refused before it counts against the workspace's daily AI requests.
+      const requests = () =>
+        sqlite
+          .prepare("SELECT count(*) AS n FROM audit WHERE action = ?")
+          .get("ai.requested").n;
+      const counted = requests();
+      t.mock.method(globalThis, "fetch", async () => {
+        throw new Error("The test must not call the AI provider.");
+      });
+      env.OPENAI_API_KEY = "not-a-real-key";
+      try {
+        for (const body of ["{not json", "", "null", "[]"]) {
+          const response = await post(ai, "/api/ai", body);
+          assert.equal(response.status, 400, body);
+          assert.deepEqual(await response.json(), invalid, body);
+        }
+      } finally {
+        delete env.OPENAI_API_KEY;
+      }
+      assert.equal(requests(), counted);
+      assert.equal(failures.mock.callCount(), 0);
+      assert.deepEqual((await state()).records, before);
+    },
+  );
+  await t.test(
     "AI is explicitly unavailable without a server key",
     async () => {
       const response = await ai.POST(
