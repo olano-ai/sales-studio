@@ -1081,9 +1081,9 @@ function SessionReview({
               {state.aiEnabled &&
                 session.hasMedia &&
                 session.segments.length > 0 && (
-                  <p className="helper-text">
-                    Transcribing the recording replaces this text and removes
-                    its timed moments.
+                  <p className="helper-text transcribe-warning">
+                    Transcribing the recording replaces this text, removes its
+                    timed moments and clears the current review.
                   </p>
                 )}
             </div>
