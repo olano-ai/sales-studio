@@ -2169,6 +2169,12 @@ a {
 .product-row small {
   color: #737e69;
 }
+/* This note warns about lost work, so it is easier to read than a hint. */
+.helper-text.transcribe-warning {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--foreground);
+}
 .section-heading > span,
 .example-banner,
 .eyebrow,
