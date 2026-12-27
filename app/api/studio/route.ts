@@ -14,6 +14,7 @@ import {
   responseError,
   HttpError,
   checkOrigin,
+  jsonBody,
   seedExamples,
   bucket,
   publicOrigin,
@@ -89,7 +90,8 @@ const safe = (value: unknown) =>
 // What the client sends for each action. The body is not validated as a whole.
 // Each `unknown` input is parsed with zod, coerced or only tested for
 // truthiness where it is used, and the ids and the revision only ever reach
-// bound SQL parameters scoped to the caller's workspace.
+// bound SQL parameters scoped to the caller's workspace, after `record`,
+// `createRecord` and `updateRecord` have refused one of the wrong type.
 type Revision = { revision?: number };
 type StudioRequest =
   | ({
@@ -234,12 +236,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 250000)
       throw new HttpError(413, "This note is too large. Please shorten it.");
-    let b: StudioRequest;
-    try {
-      b = JSON.parse(raw);
-    } catch {
-      throw new HttpError(400, "Please send a valid request.");
-    }
+    const b = jsonBody<StudioRequest>(raw);
     const c = await context();
     let result: unknown;
     switch (b.action) {

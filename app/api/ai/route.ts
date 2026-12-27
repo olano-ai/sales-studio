@@ -6,6 +6,7 @@ import {
   aiKey,
   responseError,
   checkOrigin,
+  jsonBody,
   HttpError,
   updateRecord,
   createRecord,
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 120000)
       throw new HttpError(413, "Please use a shorter transcript.");
-    const b: AiRequest = JSON.parse(raw);
+    const b = jsonBody<AiRequest>(raw);
     const quota = await c.db
       .prepare(
         "INSERT INTO audit (id,workspace_id,member_id,action,record_id,created_at) SELECT ?,?,?,'ai.requested',?,? WHERE (SELECT COUNT(*) FROM audit WHERE workspace_id=? AND action='ai.requested' AND created_at>=?) < 30",

@@ -55,6 +55,22 @@ export function checkOrigin(request: Request) {
   if (request.headers.get("sec-fetch-site") === "cross-site")
     throw new HttpError(403, "Cross-site requests are not allowed.");
 }
+/**
+ * The JSON object a request body holds. A body that is not JSON, or is JSON
+ * but not an object (`null`, a list, a bare value), is the client's mistake:
+ * answer it with 400 here instead of failing on the first field that is read.
+ */
+export function jsonBody<T extends object>(raw: string): T {
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = null;
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw new HttpError(400, "Please send a valid request.");
+  return body as T;
+}
 export type Context = {
   db: D1Database;
   user: Member;
@@ -219,6 +235,10 @@ export async function createRecord(
 ) {
   if (owner !== c.user.id && !isManager(c))
     throw new HttpError(403, "You can only assign your own records.");
+  // The owner can come from the request body. One that is not a string cannot
+  // be a member, and the database throws on a structured value.
+  if (typeof owner !== "string")
+    throw new HttpError(422, "Choose a member of this team.");
   const member = await c.db
     .prepare("SELECT id FROM members WHERE id = ? AND workspace_id = ?")
     .bind(owner, c.workspace.id)
@@ -250,6 +270,10 @@ export async function updateRecord(
   expected?: number,
 ) {
   const revision = expected ?? old.revision;
+  // The expected revision comes from the request body. One that is not a number
+  // cannot be the stored one, and the database throws on a structured value.
+  if (typeof revision !== "number")
+    throw new HttpError(409, "This record changed. Refresh it and try again.");
   const rid = old.id;
   // These live in the row's own columns, not in its JSON document.
   const data: Record<string, unknown> = { ...old };
