@@ -141,10 +141,12 @@ export function Confirm({
     </AlertDialog>
   );
 }
-export type Mutate = (
+// Resolves to the saved record, or to the action's own result when it has no
+// record. The caller names the shape it expects for the action it sends.
+export type Mutate = <T = unknown>(
   body: Record<string, unknown>,
   ai?: boolean,
-) => Promise<any>;
+) => Promise<T>;
 export function money(value: number | null) {
   return value === null ? "Not shared" : `S$${value.toLocaleString()}`;
 }

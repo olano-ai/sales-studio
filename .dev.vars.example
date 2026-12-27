@@ -6,5 +6,5 @@
 OPENAI_API_KEY=
 
 # Optional. The chat model used for outlines, coaching and follow-up drafts.
-# Defaults to gpt-4.1-mini when unset. Transcription always uses whisper-1.
-# OPENAI_MODEL=gpt-4.1-mini
+# Defaults to gpt-6-luna when unset. Transcription always uses gpt-transcribe.
+# OPENAI_MODEL=gpt-6-luna

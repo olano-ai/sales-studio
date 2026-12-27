@@ -15,15 +15,42 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      # One pull request a week for routine updates. Major updates stay on
-      # their own so a breaking one is easy to spot, and security releases
-      # arrive separately whatever the grouping.
+      # React and the framework built on it move together. Vinext requires a
+      # matching react, react-dom and react-server-dom-webpack, and next goes
+      # with eslint-config-next. Those packages sit on both sides of the
+      # development/production split below, so two separate pull requests
+      # could not each pass on their own. A package joins the first group
+      # that matches it, so this group comes first.
+      framework:
+        patterns:
+          - react
+          - react-dom
+          - react-server-dom-webpack
+          - "@types/react"
+          - "@types/react-dom"
+          - vinext
+          - vite
+          - "@vitejs/*"
+          - next
+          - eslint-config-next
+        update-types: [minor, patch]
+      # One pull request a week for the other routine updates. Major updates
+      # stay on their own so a breaking one is easy to spot, and security
+      # releases arrive separately whatever the grouping.
       development:
         dependency-type: development
         update-types: [minor, patch]
       production:
         dependency-type: production
         update-types: [minor, patch]
+    ignore:
+      # Version 2 of the Cloudflare Vite plugin drops Wrangler configuration
+      # and writes a different build output. The hosted build, `pnpm start`
+      # and the host that publishes it all read dist/server/wrangler.json, so
+      # moving to it is a migration to plan and test with a real publish, not
+      # a version bump. Remove this entry when that work starts.
+      - dependency-name: "@cloudflare/vite-plugin"
+        update-types: ["version-update:semver-major"]
 
   # Actions are pinned to commit SHAs; this keeps the pins current.
   - package-ecosystem: github-actions

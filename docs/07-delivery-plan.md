@@ -6,34 +6,34 @@ All backlog items below are **Planned**. IDs are stable specification IDs, not e
 
 ## 1. Phases and release boundaries
 
-Planning assumption: two experienced full-stack engineers, part-time product design and QA, a responsive agency product owner, and an authorised insurance reviewer. Effort ranges are approximate. The nominal sequence is 14 weeks plus up to four weeks of contingency; vendor approval, product licensing, mobile capture findings, or unavailable reviewers can extend it.
+Planning assumption: two experienced full-stack engineers, part-time product design and QA, a responsive product owner from the pilot sales team, and an authorised product reviewer. Effort ranges are approximate. The nominal sequence is 14 weeks plus up to four weeks of contingency; vendor approval, product licensing, mobile capture findings, or unavailable reviewers can extend it.
 
 | Phase | Nominal window | Deliverable | Exit gate |
 | --- | --- | --- | --- |
 | P0: Validate | Week 1; allow 1-2 weeks | Agreed pilot scope, clickable flows, mobile/media spike, AI benchmark, provider/privacy decisions | Core capture/upload works on target phones; source rights and review process understood |
 | P1: Foundation | Weeks 2-3 | Repo scaffold, environments, identity, tenants, roles, design primitives, CI | Isolation/auth tests pass; invited member and manager journeys work |
-| P2: CRM and tasks | Weeks 4-5 | Leads/customers, profile history, opportunity pipeline, activities, reminders, minimal policy link | Adviser/manager CRM journey works end to end with correct access |
+| P2: CRM and tasks | Weeks 4-5 | Leads/customers, profile history, opportunity pipeline, activities, reminders, minimal agreement link | Adviser/manager CRM journey works end to end with correct access |
 | P3: Prepare | Weeks 6-7 | Reviewed product catalogue, grounded drafts, versioned slides, PDF/presenter mode | Source and review gates prevent unsupported customer-facing output |
 | P4: Practise and coach | Weeks 8-10 | Recording/upload, transcription, playback annotations, score history, basic manager review | Supported-device journey and benchmark pass; internal training beta |
 | P5: Meetings and follow-up | Weeks 11-12 | Participant permissions, linked live sessions, outreach evidence, reviewed drafts, next steps | Complete first-meeting-to-follow-up flow works with interruption/opt-out handling |
-| P6: Pilot hardening | Weeks 13-14; contingency through week 18 | Full manager views, privacy/recovery tools, usage limits, tested operations, limited pilot | MVP release gate and named agency/engineering sign-off |
-| P7: Servicing and delivery enhancements | After pilot; estimate 3-5 additional weeks | Premium schedules/confirmations and optional validated visual delivery feedback | Schedule audit/reconciliation and optional vision evaluation pass |
-| P8: Integrations and expansion | Separate estimates after discovery | Official WhatsApp/email/calendar connections, role-play, Olano adapter, other industries | Each integration has permission, delivery, security, and quality evidence |
+| P6: Pilot hardening | Weeks 13-14; contingency through week 18 | Full manager views, privacy/recovery tools, usage limits, tested operations, limited pilot | MVP release gate and named sales team and engineering sign-off |
+| P7: Agreements, renewals, and delivery enhancements | After pilot; estimate 3-5 additional weeks | Payment schedules/confirmations and optional validated visual delivery feedback | Schedule audit/reconciliation and optional vision evaluation pass |
+| P8: Integrations and expansion | Separate estimates after discovery | Official WhatsApp/email/calendar connections, role-play, Olano adapter, industry-specific extensions | Each integration has permission, delivery, security, and quality evidence |
 
-P0-P6 is the pilot MVP. P4 is useful for internal training but is not the complete sales-follow-up release. Raw video playback is in P4; automated visual delivery measurements are deliberately P7, after the core speech/content coaching proves useful. Premium servicing is deferred as requested, while the relationship and policy link exist from the start.
+P0-P6 is the pilot MVP. P4 is useful for internal training but is not the complete sales-follow-up release. Raw video playback is in P4; automated visual delivery measurements are deliberately P7, after the core speech/content coaching proves useful. Payment schedules and renewals are deferred as requested, while the relationship and agreement link exist from the start.
 
 Do not start every phase simultaneously. Catalogue source/review preparation can proceed while the CRM is built. Mobile recording feasibility and provider/privacy choices must be tested early so they do not become late surprises.
 
 ## 2. Backlog ownership convention
 
-Product = founder/partner and agency sponsor; Domain = insurance reviewer; Design = product designer; Web = frontend/full-stack engineer; Backend = backend/full-stack engineer; QA = test lead; Security = engineering/security/privacy reviewer. These are responsibilities to assign, not people who have accepted work. Each implementation item includes UI states, authorisation, failure handling, and documentation where relevant, not just its happy path.
+Product = founder/partner and sales team sponsor; Domain = product reviewer; Design = product designer; Web = frontend/full-stack engineer; Backend = backend/full-stack engineer; QA = test lead; Security = engineering/security/privacy reviewer. These are responsibilities to assign, not people who have accepted work. Each implementation item includes UI states, authorisation, failure handling, and documentation where relevant, not just its happy path.
 
 ### P0. Validation and decisions
 
 | ID | Action | Owner | Depends on | Done when |
 | --- | --- | --- | --- | --- |
-| SS-001 | Confirm first agency, personas, adult market, product categories, and definitions of Won | Product + Domain | None | Written scope and outcome definition accepted; assumptions updated |
-| SS-002 | Collect authorised product examples, fact-find templates, notices, and retention requirements | Domain + Security | SS-001 | Rights, reviewers, processing purposes, and unresolved legal questions documented |
+| SS-001 | Confirm first sales team, personas, target market, product categories, and definitions of Won | Product + Domain | None | Written scope and outcome definition accepted; assumptions updated |
+| SS-002 | Collect authorised product examples, needs discovery templates, notices, and retention requirements | Domain + Security | SS-001 | Rights, reviewers, processing purposes, and unresolved legal questions documented |
 | SS-003 | Spike iPhone/Android capture, interruption, part upload, recovery, and slide timing | Web + Backend | SS-001 | Real-device recordings and recovered partial results demonstrated, codec matrix recorded |
 | SS-004 | Benchmark speech, source-grounded generation, timestamps, and provider data controls | Backend + Domain | SS-002 | Synthetic benchmark results, cost measurements, and provider settings recorded |
 | SS-005 | Prototype adviser and manager journeys and test terminology | Design + Product | SS-001 | Five representative users attempt flows; usability findings recorded |
@@ -68,7 +68,7 @@ Product = founder/partner and agency sponsor; Domain = insurance reviewer; Desig
 | SS-024 | Build internal reminder scheduler, dedupe, and timezone/quiet hours | Backend | SS-017, SS-023 | Downtime recovery, rescheduling, cancellation, and deactivation tests pass |
 | SS-025 | Implement relationship timeline and occurrence/recording timestamps | Backend + Web | SS-021, SS-023 | Every stage/contact/task event links to the correct permitted source |
 | SS-026 | Build Today queue, filters, and basic manager team access | Web | SS-023, SS-025 | Adviser sees own priorities; manager drills into only managed records |
-| SS-027 | Implement Won conversion, evidence, and minimal policy record atomically | Backend | SS-021, SS-023 | Contact ID/history retained; repeat command creates no duplicate policy; catalogue FK added P3 |
+| SS-027 | Implement Won conversion, evidence, and minimal agreement record atomically | Backend | SS-021, SS-023 | Contact ID/history retained; repeat command creates no duplicate agreement; catalogue FK added P3 |
 | SS-028 | Implement contact reassignment, safe merge/archive, leaver handover | Backend + Web | SS-019, SS-024, SS-025 | Old owner loses dossier access; reminders/tasks move correctly |
 
 ### P3. Product materials and personalised presentations
@@ -84,7 +84,7 @@ Product = founder/partner and agency sponsor; Domain = insurance reviewer; Desig
 | SS-035 | Build guided deck editor, citation drawer, revisions, and save conflicts | Web + Backend | SS-033, SS-034 | Source lookup and version history work; edits do not overwrite approval |
 | SS-036 | Implement adviser/team review, decision history, and future-use validity gate | Backend + Web | SS-035 | Exact revision approved; required independent review cannot be bypassed |
 | SS-037 | Build clean presenter mode and private PDF export | Web + Backend | SS-036 | Draft/stale decks blocked; no private notes leak into exported/presented output |
-| SS-038 | Validate full preparation flow with insurance reviewer and benchmark | QA + Domain | SS-037, SS-008 | F04/F05 and AI claim/disclosure gates pass |
+| SS-038 | Validate full preparation flow with product reviewer and benchmark | QA + Domain | SS-037, SS-008 | F04/F05 and AI claim/disclosure gates pass |
 
 ### P4. Practice and coaching beta
 
@@ -116,7 +116,7 @@ Product = founder/partner and agency sponsor; Domain = insurance reviewer; Desig
 | SS-057 | Implement evidence-grounded follow-up drafts and objection suggestions | Backend + Domain | SS-056, SS-033 | Opt-outs respected; no invented consent/intent/product claims |
 | SS-058 | Implement review/copy/manual-send logging and response/outcome states | Web + Backend | SS-057 | Copy never counts as sent; only human-confirmed action updates timeline |
 | SS-059 | Connect meeting actions, follow-up task queue, and internal digest notices | Backend + Web | SS-052, SS-058, SS-024 | Confirmed next steps persist; duplicate/removal/snooze checks pass |
-| SS-060 | Test complete first meeting -> follow-up -> application -> Won journey | QA + Domain | SS-054, SS-059, SS-027 | Linked evidence/history intact; no automatic sale or customer sending |
+| SS-060 | Test complete first meeting -> follow-up -> order submitted -> Won journey | QA + Domain | SS-054, SS-059, SS-027 | Linked evidence/history intact; no automatic sale or customer sending |
 
 ### P6. Harden and run the pilot
 
@@ -129,17 +129,17 @@ Product = founder/partner and agency sponsor; Domain = insurance reviewer; Desig
 | SS-065 | Configure and test DB/media backup, restore, deletion replay, and incident runbooks | Backend + Security | SS-062, SS-010 | Recovery meets or explicitly renegotiates RPO/RTO before release |
 | SS-066 | Load-test web/uploads/queue and validate spend caps/operational alerts | QA + Backend | SS-061, SS-049 | Capacity/SLO targets measured; noisy tenant cannot consume all workers |
 | SS-067 | Complete accessible mobile usability tests and resolve critical flow blockers | Design + QA | SS-061 | UX gate and real-browser matrix pass |
-| SS-068 | Approve agency notices, source rights, providers, review rules, retention, and pilot support | Product + Domain + Security | SS-038, SS-062, SS-065 | Named agency owner authorises limited real-data pilot scope |
+| SS-068 | Approve sales team notices, source rights, providers, review rules, retention, and pilot support | Product + Domain + Security | SS-038, SS-062, SS-065 | Named sales team owner authorises limited real-data pilot scope |
 | SS-069 | Onboard pilot team, measure baseline, train managers, and run feedback reviews | Product + QA | SS-064, SS-066, SS-067, SS-068 | Pilot dashboard, feedback process, stop criteria, and accountable owners active |
 
-### P7. Policy servicing and optional visual delivery
+### P7. Agreements and renewals, and optional visual delivery
 
 | ID | Action | Owner | Depends on | Done when |
 | --- | --- | --- | --- | --- |
-| SS-070 | Extend policy schema, lifecycle, sourced terms, and reference masking | Backend + Domain | SS-069, SS-027 | Multiple policies/customer supported without changing CRM ownership |
+| SS-070 | Extend agreement schema, lifecycle, sourced terms, and reference masking | Backend + Domain | SS-069, SS-027 | Multiple agreements/customer supported without changing CRM ownership |
 | SS-071 | Implement schedule revisions, instalments, renewals, and partial payments | Backend | SS-070 | Settled history immutable; cancelled/revised schedules handled correctly |
-| SS-072 | Build servicing UI, confirmation evidence, and internal reminder rules | Web + Backend | SS-071, SS-024 | Reported/verified status clear; no automatic lapse or payment collection |
-| SS-073 | Test reconciliation/corrections, duplicate imports, and servicing permissions | QA + Domain | SS-072 | All F11 acceptance cases and date/currency edge cases pass |
+| SS-072 | Build agreements and renewals UI, confirmation evidence, and internal reminder rules | Web + Backend | SS-071, SS-024 | Reported/verified status clear; no automatic cancellation or payment collection |
+| SS-073 | Test reconciliation/corrections, duplicate imports, and agreement permissions | QA + Domain | SS-072 | All F11 acceptance cases and date/currency edge cases pass |
 | SS-074 | Prototype opt-in, adviser-only visual delivery cues and evaluate accessibility/value | Web + Backend + QA | SS-050, SS-068 | No emotion/identity inference; technical reliability and benefit demonstrated |
 | SS-075 | Ship only validated visual observations or retain human visual review | Product + Domain | SS-074 | Optional cues have evidence, quality limits, consent, and no effect on core score |
 
@@ -151,8 +151,8 @@ Product = founder/partner and agency sponsor; Domain = insurance reviewer; Desig
 | SS-077 | Implement chosen inbound/outbound integration with explicit send approval and suppression | Backend + Web | SS-076 | Webhook signatures/dedupe, delivery truth, opt-out, revocation, and account isolation tested |
 | SS-078 | Implement optional Olano adapter against verified deployed contracts | Backend | SS-069, SS-006 | Same tenant/purpose/output/budget gates as direct provider jobs; no assumed API |
 | SS-079 | Evaluate voice role-play, scenario library, and additional coaching languages | Product + Domain + Backend | SS-069, SS-008 | Labelled simulation, cost/latency/quality evals and language-specific rubric pass |
-| SS-080 | Evaluate enterprise SSO, customer portal, and additional sales industries separately | Product + Backend | SS-069 | Each extension has a distinct scope, permission model, and migration ADR |
-| SS-081 | Evaluate SaaS subscription billing, seat/usage plans, and purchase flows | Product + Backend | SS-066, SS-069 | Commercial model chosen and billing distinguished from customers' insurance premiums |
+| SS-080 | Evaluate enterprise SSO, customer portal, and industry-specific extensions separately | Product + Backend | SS-069 | Each extension has a distinct scope, permission model, and migration ADR |
+| SS-081 | Evaluate SaaS subscription billing, seat/usage plans, and purchase flows | Product + Backend | SS-066, SS-069 | Commercial model chosen and billing distinguished from customers' agreement payments |
 
 ## 3. Feature-to-release traceability
 
@@ -168,7 +168,7 @@ Product = founder/partner and agency sponsor; Domain = insurance reviewer; Desig
 | F08 Outreach support | SS-055 to SS-060 | Redaction, OCR confirmation, opt-out and draft/sent distinction |
 | F09 Progress and management | SS-045, SS-048, SS-061 | Metric reconciliation, rubric coverage, team visibility, correction tests |
 | F10 Reminders | SS-023, SS-024, SS-059 | Schedule revision, quiet hours, catch-up, suppression tests |
-| F11 Servicing | SS-027, SS-070 to SS-073 | Policy continuity, instalment corrections and confirmation provenance |
+| F11 Agreements and renewals | SS-027, SS-070 to SS-073 | Agreement continuity, instalment corrections and confirmation provenance |
 
 ## 4. Test strategy and meaningful scenarios
 
@@ -182,8 +182,8 @@ Unit tests target business rules and pure calculations, not component implementa
 | T04 | Remove membership with active JWT, queued job, playing media, and pending reminder | New requests/range fetches and processing/delivery denied; existing downloaded bytes cannot be revoked |
 | T05 | Reassign/merge contact during a task reminder and an open editor | New owner gets correct dossier; old owner denied; stale edit rejected; reminders rebuilt |
 | T06 | Import malformed/duplicate/shared-number contacts including hidden-owner match | Clear safe review, no unintended merge or leaked identity |
-| T07 | Close/reopen opportunity; retry after response timeout | Correct evidence/history; exactly one conversion/policy/transition effect |
-| T08 | Generate from only name/age/income and from contradictory facts | Discovery/questions or blocked product output; no invented recommendation |
+| T07 | Close/reopen opportunity; retry after response timeout | Correct evidence/history; exactly one conversion/agreement/transition effect |
+| T08 | Generate from only name/company/budget and from contradictory facts | Discovery/questions or blocked product output; no invented recommendation |
 | T09 | Withdraw product or modify approved deck/profile | Stale use flagged/blocked; original revisions preserved; review required |
 | T10 | Export and present customer deck | Approved exact revision only; no notes, coaching, unrelated PII, or executable content |
 | T11 | Record on iOS/Android; deny mic, switch apps, lock phone, receive call, lose network | Tested supported flow or honest partial/fallback; already saved data retained |
@@ -198,7 +198,7 @@ Unit tests target business rules and pure calculations, not component implementa
 | T20 | Compute team metrics with reassigned records, reruns, reopened deals, and sample gaps | Results reconcile to definitions; current permissions and author attribution preserved |
 | T21 | Exhaust budget with concurrent jobs; provider returns rate limits/outage | Atomic reservations, bounded retry, clear recovery; CRM remains available |
 | T22 | Erase record/derivatives; restore an older backup | Deleted content stays inaccessible after tombstone replay; holds and limitations documented |
-| T23 | P7 partial payment, missed date, duplicate confirmation, amended premium schedule | Correct amount/status history; no automatic lapse or double counting |
+| T23 | P7 partial payment, missed date, duplicate confirmation, amended payment schedule | Correct amount/status history; no automatic cancellation or double counting |
 | T24 | Keyboard/reader/zoom/mobile usability and reduced motion | Main workflows operable; captions/text equivalents; no inaccessible blocking control |
 
 ## 5. Performance and reliability targets
@@ -231,15 +231,15 @@ If an objective fails, reduce documented scope or improve implementation before 
 | Closed opportunity win rate | Won / (Won + Lost) for opportunities whose latest terminal outcome falls in selected period; show reopened counts and selected cohort |
 | Presentation-to-next-step | Completed customer meetings with a confirmed agreed next action / completed customer meetings in the window; confirmation source shown |
 | Practice improvement | Compatible valid rubric/session comparisons only, with sample sizes and missing evidence; no causal claim |
-| Premium values | Sourced entered amounts grouped by currency and period; not revenue/commission unless separately defined |
+| Agreement values | Sourced entered amounts grouped by currency and period; not revenue/commission unless separately defined |
 
-Manager reports filter by current authorised scope before aggregation and retain original actor attribution. Conversion comparisons by team or lead source need comparable observation windows; a 30-day pilot may not cover an insurance sales cycle.
+Manager reports filter by current authorised scope before aggregation and retain original actor attribution. Conversion comparisons by team or lead source need comparable observation windows; a 30-day pilot may not span a full sales cycle.
 
 ## 7. Pilot and definition of done
 
 Suggested first cohort: one manager, 5-10 advisers, a small approved product catalogue, and four weeks of supported use. Establish a baseline before the pilot. Review helpfulness, time saved, follow-up completion, recording success, and actual usage weekly. Expand only after both users and reviewers can trust the outputs and the operational cost is understood.
 
-Stop or narrow the affected feature if there is a tenant isolation failure, unsupported material insurance claim reaching customer output, repeated unrecoverable recording loss, unexpected provider data use, or a score systematically penalising unsupported accents/modalities. Preserve unaffected CRM/manual workflows where safe.
+Stop or narrow the affected feature if there is a tenant isolation failure, unsupported material product claim reaching customer output, repeated unrecoverable recording loss, unexpected provider data use, or a score systematically penalising unsupported accents/modalities. Preserve unaffected CRM/manual workflows where safe.
 
 A phase is done when its scoped UI/API/database behaviours, permission denials, meaningful failure cases, accessibility requirements, and relevant evaluation gates pass in staging; migrations/deployment/runbooks are updated; product/domain reviewers accept the concrete result; and no core button is a placeholder. A later-phase feature is hidden or clearly unavailable until implemented. Nothing is marked passed merely because its test is written.
 

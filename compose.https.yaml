@@ -1,0 +1,44 @@
+# Sales Studio on one server with HTTPS, for a server on the internet.
+#
+# Caddy answers on ports 80 and 443, obtains and renews the certificate for
+# your domain by itself, and passes requests on to Sales Studio, which is not
+# reachable from outside directly.
+#
+# Before the first start:
+#   1. Point the domain's DNS record at this server.
+#   2. Put SALES_STUDIO_DOMAIN=sales.example.com in a .env file next to this one.
+#   3. Allow ports 80 and 443 through the server's firewall.
+#
+#   docker compose -f compose.https.yaml up -d
+#   docker compose -f compose.https.yaml logs sales-studio     (shows the setup code)
+services:
+  sales-studio:
+    build: .
+    image: sales-studio
+    restart: unless-stopped
+    environment:
+      SALES_STUDIO_URL: https://${SALES_STUDIO_DOMAIN:?Set SALES_STUDIO_DOMAIN in .env to the domain people will open, for example sales.example.com}
+      SALES_STUDIO_SETUP_CODE: ${SALES_STUDIO_SETUP_CODE:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    volumes:
+      - sales-studio-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SALES_STUDIO_DOMAIN:?Set SALES_STUDIO_DOMAIN in .env} --to sales-studio:3000
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - sales-studio
+
+volumes:
+  sales-studio-data:
+  caddy-data:
+  caddy-config:

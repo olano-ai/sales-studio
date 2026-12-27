@@ -70,6 +70,7 @@ const storage = {
     const bytes = item.bytes.slice(offset, offset + length);
     return {
       size: bytes.length,
+      arrayBuffer: async () => bytes.buffer,
       body: new ReadableStream({
         start(c) {
           c.enqueue(bytes);
@@ -94,8 +95,8 @@ function loadModule(file) {
   file = path.resolve(file);
   if (!path.extname(file)) file += ".ts";
   if (cache.has(file)) return cache.get(file).exports;
-  const module = { exports: {} };
-  cache.set(file, module);
+  const loaded = { exports: {} };
+  cache.set(file, loaded);
   const source = ts.transpileModule(fs.readFileSync(file, "utf8"), {
     compilerOptions: {
       target: ts.ScriptTarget.ES2022,
@@ -137,8 +138,8 @@ function loadModule(file) {
   };
   vm.runInThisContext(`(function(require,module,exports){${source}\n})`, {
     filename: file,
-  })(localRequire, module, module.exports);
-  return module.exports;
+  })(localRequire, loaded, loaded.exports);
+  return loaded.exports;
 }
 const api = loadModule(path.join(root, "app/api/studio/route.ts")),
   media = loadModule(path.join(root, "app/api/media/[id]/route.ts")),
@@ -163,10 +164,10 @@ async function state() {
   return r.json();
 }
 const sampleText =
-  "Thank you for meeting with me today. I would like to understand what matters most to you before we discuss any products. What would you most like your insurance to protect? Tell me about the cover you already have through work. For example, different types of cover address different needs. Every product has exclusions and limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
+  "Thank you for meeting with me today. I would like to understand what matters most to you before we look at any options. What would a good outcome look like for you? Tell me about what you use today. For example, the starter package and the full package suit different needs. Every option has limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
 
 test("MVP: persistence, tenant boundaries, preparation, recording, coaching and follow-up", async (t) => {
-  let workspace, managerId, lead, adviserId, adviserLead, session, task;
+  let workspace, managerId, lead, adviserLead, session, task;
   await t.test("anonymous access is rejected", async () => {
     login(null);
     assert.equal((await api.GET()).status, 401);
@@ -193,9 +194,8 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
         action: "save_lead",
         data: {
           name: "Alex Test",
-          age: 36,
-          income: 5000,
-          goals: "Protect my family",
+          company: "Test Trading",
+          goals: "A simpler way to work",
           email: "alex@example.com",
         },
       });
@@ -235,6 +235,59 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
     },
   );
   await t.test(
+    "a lead saved by an earlier version is read into today's fields",
+    async () => {
+      const created = await send({
+        action: "save_lead",
+        data: { name: "Earlier Lead", notes: "Met at the trade fair." },
+      });
+      const stored = () =>
+        JSON.parse(
+          sqlite.prepare("SELECT data FROM records WHERE id=?").get(created.id)
+            .data,
+        );
+      const earlier = {
+        ...stored(),
+        age: 36,
+        income: 5000,
+        existingCover: "An older arrangement",
+        dependants: "Partner",
+      };
+      for (const key of ["company", "currentSituation", "stakeholders"])
+        delete earlier[key];
+      sqlite
+        .prepare("UPDATE records SET data=? WHERE id=?")
+        .run(JSON.stringify(earlier), created.id);
+      const find = async () =>
+        (await state()).records.find((r) => r.id === created.id);
+      const read = await find();
+      assert.equal(read.currentSituation, "An older arrangement");
+      assert.equal(read.stakeholders, "Partner");
+      assert.equal(read.company, "");
+      assert.equal(
+        read.notes,
+        "Met at the trade fair.\nRecorded earlier: age 36, monthly income SGD 5,000.",
+      );
+      for (const key of ["age", "income", "existingCover", "dependants"])
+        assert(!(key in read), `${key} is no longer part of a lead`);
+      // Reading again must not repeat the note, and a save keeps it once.
+      assert.equal((await find()).notes, read.notes);
+      await send({
+        action: "save_lead",
+        id: created.id,
+        revision: read.revision,
+        data: { ...read, company: "Test Trading" },
+      });
+      const after = stored();
+      assert.equal(after.company, "Test Trading");
+      assert.equal(after.currentSituation, "An older arrangement");
+      assert.equal(after.notes, read.notes);
+      assert.equal((await find()).notes, read.notes);
+      for (const key of ["age", "income", "existingCover", "dependants"])
+        assert(!(key in after), `${key} is not stored any more`);
+    },
+  );
+  await t.test(
     "another workspace cannot fetch or change these records",
     async () => {
       login("outsider", "outside@example.com");
@@ -262,7 +315,6 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
       await send({ action: "join", token });
       preferred = workspace;
       const s = await state();
-      adviserId = s.user.id;
       assert.equal(s.user.role, "adviser");
       assert(!s.records.some((r) => r.id === lead.id));
       await send({ action: "join", token }, 403);
@@ -544,7 +596,7 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
         action: "save_lead",
         id: lead.id,
         revision: lead.revision,
-        reason: "Policy issuance confirmed",
+        reason: "Contract signed",
         data: { ...lead, stage: "Won" },
       });
       assert.equal(lead.stage, "Won");
@@ -636,6 +688,147 @@ test("MVP: persistence, tenant boundaries, preparation, recording, coaching and 
       );
       assert.equal(response.status, 503);
       assert.match((await response.json()).error, /not connected/i);
+    },
+  );
+  await t.test(
+    "AI requests use current models and settings, and keep saved work when they fail",
+    async () => {
+      const calls = [];
+      let reply;
+      const realFetch = globalThis.fetch,
+        realError = console.error,
+        logged = [];
+      console.error = (...line) => logged.push(line.join(" "));
+      globalThis.fetch = async (url, options) => {
+        calls.push({ url: String(url), body: options.body });
+        return reply();
+      };
+      env.OPENAI_API_KEY = "test-key";
+      const ask = async (body, status = 200) => {
+        const response = await ai.POST(
+          new Request(origin + "/api/ai", {
+            method: "POST",
+            headers: { origin, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        );
+        const data = await response.json();
+        assert.equal(response.status, status, JSON.stringify(data));
+        return data.record ?? data;
+      };
+      const answer = (content) => () =>
+        Response.json({
+          choices: [{ message: { content: JSON.stringify(content) } }],
+        });
+      const saved = async (recordId) =>
+        (await state()).records.find((r) => r.id === recordId);
+      try {
+        let practice = await send({
+          action: "create_session",
+          data: {
+            title: "AI practice",
+            leadId: adviserLead.id,
+            mode: "practice",
+            consent: true,
+            consentName: "Adviser",
+            aiConsent: true,
+          },
+        });
+        await media.PUT(
+          new Request(
+            `${origin}/api/media/${practice.id}?channel=video&part=0`,
+            {
+              method: "PUT",
+              headers: { origin, "content-type": "video/webm" },
+              body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]),
+            },
+          ),
+          { params: Promise.resolve({ id: practice.id }) },
+        );
+        practice = await send({
+          action: "finish_session",
+          id: practice.id,
+          duration: 60,
+          videoParts: 1,
+          audioParts: 0,
+        });
+        practice = await send({
+          action: "save_transcript",
+          id: practice.id,
+          revision: practice.revision,
+          transcript: "Typed by hand.",
+          source: "live",
+          segments: [{ text: "Typed by hand.", start: 0, end: 2 }],
+        });
+
+        // Silence comes back as empty text and must not replace the transcript.
+        reply = () => Response.json({ text: " " });
+        const refused = await ask(
+          { action: "transcribe", id: practice.id },
+          422,
+        );
+        assert.match(refused.error, /no speech/i);
+        assert.equal((await saved(practice.id)).transcript, "Typed by hand.");
+
+        reply = () => Response.json({ text: sampleText });
+        practice = await ask({ action: "transcribe", id: practice.id });
+        const upload = calls.at(-1);
+        assert.match(upload.url, /\/audio\/transcriptions$/);
+        assert.equal(upload.body.get("model"), "gpt-transcribe");
+        assert.equal(upload.body.get("response_format"), "json");
+        assert.equal(upload.body.get("file").name, "recording.webm");
+        assert.equal(practice.transcript, sampleText);
+        assert.equal(practice.transcriptSource, "provider");
+        assert.deepEqual(practice.segments, []);
+
+        const labels = ["Opening", "Discovery", "Clarity", "Checking", "Next"];
+        reply = answer({
+          summary: "Clear.",
+          strengths: ["A clear purpose."],
+          improvements: ["Ask one more question."],
+          dimensions: labels.map((label, i) => ({
+            label,
+            score: 60 + i * 5,
+            reason: "Quoted words.",
+          })),
+        });
+        practice = await ask({ action: "coach", id: practice.id });
+        assert.equal(practice.report.method, "ai");
+        assert.equal(practice.report.score, 70);
+        assert.deepEqual(practice.report.annotations, []);
+        const request = JSON.parse(calls.at(-1).body);
+        assert.equal(request.model, "gpt-6-luna");
+        assert(request.max_completion_tokens > 0);
+        // gpt-6-luna refuses a request that carries either of these.
+        assert(!("max_tokens" in request));
+        assert(!("temperature" in request));
+
+        env.OPENAI_MODEL = "another-model";
+        await ask({ action: "coach", id: practice.id });
+        assert.equal(JSON.parse(calls.at(-1).body).model, "another-model");
+
+        // A refusal from the provider leaves the saved review alone.
+        reply = () => Response.json({ error: {} }, { status: 400 });
+        await ask({ action: "coach", id: practice.id }, 502);
+        assert.equal((await saved(practice.id)).report.score, 70);
+        // So does a reply that never comes, and it is not reported as a save.
+        reply = () => {
+          throw new DOMException("Timed out", "TimeoutError");
+        };
+        const late = await ask({ action: "coach", id: practice.id }, 502);
+        assert.match(late.error, /AI service could not finish/);
+        await ask({ action: "transcribe", id: practice.id }, 502);
+        assert.equal((await saved(practice.id)).transcript, sampleText);
+        // The log says why, without the key.
+        assert(logged.some((line) => /failed: 400/.test(line)));
+        assert(logged.some((line) => /failed: TimeoutError/.test(line)));
+        assert(!logged.join().includes("test-key"));
+      } finally {
+        console.error = realError;
+        globalThis.fetch = realFetch;
+        delete env.OPENAI_API_KEY;
+        delete env.OPENAI_MODEL;
+      }
     },
   );
 });

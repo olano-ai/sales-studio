@@ -27,12 +27,11 @@ export type Lead = Base & {
   name: string;
   email: string;
   phone: string;
-  age: number | null;
-  income: number | null;
+  company: string;
   budget: number | null;
   goals: string;
-  existingCover: string;
-  dependants: string;
+  currentSituation: string;
+  stakeholders: string;
   notes: string;
   stage: string;
   lastContact: string;
@@ -118,6 +117,11 @@ export type Session = Base & {
     date: string;
   }[];
 };
+export type Evidence = {
+  id: string;
+  key: string;
+  mime: string;
+};
 export type Task = Base & {
   kind: "task";
   leadId: string;
@@ -128,6 +132,7 @@ export type Task = Base & {
   context: string;
   draft: string;
   sentAt: string;
+  evidence?: Evidence[];
 };
 export type Product = Base & {
   kind: "product";
@@ -138,6 +143,8 @@ export type Product = Base & {
   reviewed: boolean;
 };
 export type RecordItem = Lead | Prep | Session | Task | Product;
+export type Kind = RecordItem["kind"];
+export type RecordOf<K extends Kind> = Extract<RecordItem, { kind: K }>;
 export type State = {
   user: Member;
   workspace: {
@@ -147,6 +154,17 @@ export type State = {
   members: Member[];
   records: RecordItem[];
   aiEnabled: boolean;
+  /**
+   * The signed-in account, on a server where Sales Studio signs people in
+   * itself. Null where the host does that.
+   */
+  account: {
+    email: string;
+    name: string;
+    owner: boolean;
+    /** For the owner: ids of the members whose access has been removed. */
+    noAccess: string[];
+  } | null;
 };
 export const STAGES = [
   "New",

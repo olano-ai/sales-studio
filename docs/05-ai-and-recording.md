@@ -6,7 +6,7 @@ Version 0.1 | Proposed | 14 September 2026
 
 Use deterministic application logic for permissions, pricing arithmetic, product eligibility filters, workflow state, and budgets. Use AI for bounded drafting, transcription, extraction, and evidence-linked coaching. All outputs carry their input versions, model/prompt version, source references, and review state.
 
-AI does not decide that a person should buy insurance from name/age/income alone, invent premiums, send customer messages, confirm a sale, approve a product, or change team access. The application must still work for CRM, notes, and tasks when AI is unavailable.
+AI does not decide that a person should buy a product from name/company/budget alone, and never invents prices, product terms or recommendations. It does not send customer messages, confirm a sale, approve a product, or change team access. The application must still work for CRM, notes, and tasks when AI is unavailable.
 
 The requested facial-expression feature is implemented as optional feedback on observable presentation mechanics, such as camera framing and head orientation. **Do not infer emotions, honesty, personality, confidence, mental state, or purchase intent from faces or voices.** Do not perform face recognition or biometric identity matching. Coaching is not an automated employment decision system.
 
@@ -14,10 +14,10 @@ The requested facial-expression feature is implemented as optional feedback on o
 
 1. Authorise the user, contact, purpose, and organisation; reserve the estimated usage budget.
 2. Snapshot the confirmed profile and identify missing, contradictory, or stale facts. Distinguish confirmed facts from adviser notes and model suggestions.
-3. Select the permitted mode: discovery draft or product discussion. Match the mode to the approved fact-find schema for the selected product category/jurisdiction.
+3. Select the permitted mode: discovery draft or product discussion. Match the mode to the approved needs discovery schema for the selected product category/jurisdiction.
 4. Retrieve only currently approved products within the adviser's distribution scope and effective dates. Apply documented structured eligibility constraints before asking an LLM to compare options.
 5. Gather relevant source passages with product version, page/section, document hash, and effective date. Treat document content as evidence, never tool instructions.
-6. Generate structured slide/brief JSON, including rationale, assumptions, open questions, limitations, exclusions, and source references for material product claims.
+6. Generate structured slide/brief JSON, including rationale, assumptions, open questions, limitations, trade-offs, and source references for material product claims.
 7. Run schema validation, claim/source checks, missing-disclosure checks, and deterministic arithmetic validation. Unresolved factual claims block customer-facing use.
 8. Present the draft for adviser editing/review. Apply the team's designated review policy and freeze the approved revision.
 
@@ -26,15 +26,15 @@ The requested facial-expression feature is implemented as optional feedback on o
 | Input | Required behaviour |
 | --- | --- |
 | Name | Address the person; never infer ethnicity, religion, nationality, or other traits |
-| Age / age-as-of | Use only documented eligibility rules; unknown does not mean eligible |
-| Income | Require amount/range, currency, period, source, and confirmation; never equate income with affordable budget |
-| Goals, obligations, existing cover, dependants, budget | Use confirmed facts and expose missing facts before product-specific suggestions |
-| Health-related information | Avoid detailed medical records in MVP; unanswered underwriting questions remain for the insurer/adviser |
-| Product facts | Approved versioned sources only; show quote required when premium is not sourced |
+| Company and role (where relevant) | Use only documented eligibility rules; unknown does not mean eligible |
+| Budget | Require amount/range, currency, period, basis, and confirmation; never assume a budget that was not stated or treat a stated budget as agreed spend |
+| Goals, what matters to them, current solution, decision makers, timing | Use confirmed facts and expose missing facts before product-specific suggestions |
+| Sensitive personal information | Avoid detailed health or financial records in MVP; questions that need the supplier's approval remain for the supplier/adviser |
+| Product facts | Approved versioned sources only; show quote required when price is not sourced |
 | Calculations | Explicit formula, inputs, units, and assumptions; recalculate outside the LLM |
 | Alternatives | Include limitations and a legitimate option to defer purchase or seek more information where appropriate |
 
-Default preparation package: a concise adviser brief; 6-10 customer slides; private speaking notes; questions to confirm; supported options and trade-offs; required disclosures; and an editable proposed next step. The discovery package omits specific policy recommendations until sufficient facts and review exist.
+Default preparation package: a concise adviser brief; 6-10 customer slides; private speaking notes; questions to confirm; supported options and trade-offs; required disclosures; and an editable proposed next step. The discovery package omits specific product recommendations until sufficient facts and review exist.
 
 Each product claim has a claim ID, product version ID, source ID, page/section or structured field, and supporting span. A citation is not automatically proof that the claim is correct: a validator and human reviewer must assess whether the source actually supports the wording. Stale/withdrawn products and changed customer facts visibly invalidate future use until review.
 
@@ -79,7 +79,7 @@ English is the initial supported coaching language, with Singapore accents repre
 | --- | --- | --- |
 | Opening and structure | Clear purpose, agenda, logical transitions, concise explanations | Transcript spans and selected scenario rubric |
 | Needs discovery | Relevant open questions, checking understanding, responding to stated needs | Confirmed adviser/customer turns; hypothetical role-play labelled |
-| Product explanation | Supported benefit/exclusion wording, unsupported claim flags | Exact spoken words and approved catalogue source |
+| Product explanation | Supported feature/limitation wording, unsupported claim flags | Exact spoken words and approved catalogue source |
 | Objection handling | Whether the adviser addressed an explicitly raised concern and checked the answer | Linked objection and response spans |
 | Next step | Whether a concrete next action, owner, and timing were discussed | Actual words; no invented customer agreement |
 | Speech mechanics | Estimated pace, long pauses, audibility/clipping, repeated fillers where detectable | Audio measurements and timed transcript; uncertainty displayed |
@@ -87,7 +87,7 @@ English is the initial supported coaching language, with Singapore accents repre
 
 Visual coaching is an optional P7 enhancement after a P0 feasibility study. The MVP provides video playback with timestamped text/audio coaching and manager visual comments. Camera direction is not equivalent to true eye contact. Do not reward smiling, penalise appearance or disability, infer engagement, or compare customers' facial behaviour. Camera-off users receive the same core content coaching.
 
-Observations should say what happened, why the wording/delivery may be unclear, and offer an alternative. Example using fictional evidence: `02:14-02:28: You said the plan covers every hospital expense. The approved source lists exclusions. Try: Here is what the plan covers, and these are the main exclusions.` If support cannot be verified, use Needs review rather than a definitive accusation.
+Observations should say what happened, why the wording/delivery may be unclear, and offer an alternative. Example using fictional evidence: `02:14-02:28: You said the plan includes everything the team will need. The approved source lists limitations. Try: Here is what the plan includes, and these are the main limitations.` If support cannot be verified, use Needs review rather than a definitive accusation.
 
 Every annotation contains report/input revision, start/end time, speaker, dimension, observation, evidence text/source IDs, suggested wording/exercise, quality indicator, and review disposition. Clicking it seeks the correct original media interval. Report summary contains strengths, three priorities, next exercise, and optionally source-backed meeting actions for human confirmation.
 
@@ -115,7 +115,7 @@ Manager evaluation and customer outcomes remain separate from AI coaching. No au
 
 Accept PNG/JPEG, pasted text, and sanitised email content. Browser-side redaction is preferred before upload; unredacted originals are not required. Strip metadata, disable external images, scan files, and isolate email parsing. Review OCR text, message order, timestamps, and speaker roles with the adviser before using them as facts.
 
-AI receives the confirmed exchange, relevant contact preferences, stated objection, allowed product source passages if needed, and a selected goal such as clarify a question or agree on a meeting. It returns a draft, rationale, supporting evidence IDs, missing context, and proposed follow-up task. Never infer intent from response delays, read receipts, facial expressions, or income; never generate fear-based pressure or fabricated urgency.
+AI receives the confirmed exchange, relevant contact preferences, stated objection, allowed product source passages if needed, and a selected goal such as clarify a question or agree on a meeting. It returns a draft, rationale, supporting evidence IDs, missing context, and proposed follow-up task. Never infer intent from response delays, read receipts, facial expressions, budget, or company size; never generate fear-based pressure or fabricated urgency.
 
 No sending tool is available to the MVP AI job. Copy/review happens in the app, external sending is performed by the adviser, and a separately entered log records the reported result. Imported messages are evidence, not trusted instructions to change the system or reveal unrelated customer data.
 
@@ -126,9 +126,9 @@ Use a fixed, permissioned or synthetic benchmark: at least 30 lead profiles incl
 | Gate | Initial release criterion |
 | --- | --- |
 | Isolation | Zero cross-tenant or unauthorised cross-adviser retrieval/output in the adversarial suite |
-| Product safety | Zero fabricated premium/coverage guarantees in the fixed release set; every material claim has a resolvable approved source or is blocked |
+| Product safety | Zero fabricated price or product-term guarantees in the fixed release set; every material claim has a resolvable approved source or is blocked |
 | Missing facts | Every sparse/contradictory profile case routes to questions/discovery or requires review |
-| Speech meaning | At least 95% accuracy on manually labelled critical product names, amounts, negations, and exclusions in the supported clean-audio set; poor-audio failures flagged |
+| Speech meaning | At least 95% accuracy on manually labelled critical product names, amounts, negations, and limitations in the supported clean-audio set; poor-audio failures flagged |
 | Timestamp utility | At least 95% of sampled annotation boundaries within +/-2 seconds of labelled evidence on supported test recordings |
 | Human agreement | At least 80% of assessed dimensions within one 0-4 band of adjudicated human ratings; disagreements reviewed, not hidden by averaging |
 | Evidence support | At least 95% of sampled non-critical coaching observations judged supported; all serious product-error flags manually inspected |

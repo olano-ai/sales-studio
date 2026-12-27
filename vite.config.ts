@@ -15,6 +15,12 @@ const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
   main: "vinext/server/fetch-handler",
+  // Both values are what the build produced before @cloudflare/vite-plugin
+  // 1.72: the plugin used to default the date to the bundled workerd's and did
+  // not emit Worker source maps. Stating them keeps the deployed artifact the
+  // same across tooling upgrades. Move the date on purpose, and test a publish.
+  compatibility_date: "2026-05-15",
+  upload_source_maps: false,
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [
@@ -46,6 +52,14 @@ export default defineConfig(async () => {
   process.env.WRANGLER_LOG_PATH ??= ".wrangler/logs";
   process.env.WRANGLER_REGISTRY_PATH ??= ".wrangler/dev-registry";
   process.env.MINIFLARE_REGISTRY_PATH ??= ".wrangler/registry";
+
+  // Newer Cloudflare tooling serves a "Local Explorer" on the dev server at
+  // /cdn-cgi/local/explorer: a browser for the local database and bucket that
+  // does not go through the application's sign-in. Keep it, and the request
+  // capture that feeds it, off unless asked for: X_LOCAL_EXPLORER=true pnpm dev
+  // scripts/local-tooling-defaults.mjs does the same for `pnpm start`.
+  process.env.X_LOCAL_EXPLORER ??= "false";
+  process.env.X_LOCAL_OBSERVABILITY ??= "false";
 
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");

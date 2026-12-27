@@ -6,7 +6,6 @@ import {
   updateRecord,
   allRecords,
   manager,
-  isManager,
   event,
   id,
   hash,
@@ -17,19 +16,17 @@ import {
   checkOrigin,
   seedExamples,
   bucket,
+  publicOrigin,
+  secureCookie,
+  type Context,
 } from "@/lib/server";
+import { accounts } from "@/lib/identity";
 import {
   prepareMeeting,
   assessTranscript,
   draftFollowup,
 } from "@/lib/coaching";
-import {
-  STAGES,
-  type Lead,
-  type Session,
-  type Task,
-  type Product,
-} from "@/lib/types";
+import { STAGES, type Product } from "@/lib/types";
 export const dynamic = "force-dynamic";
 const text = z.string().max(10000);
 const short = z.string().trim().max(200);
@@ -38,12 +35,11 @@ const leadSchema = z.object({
   name: short.min(1),
   email: z.union([z.string().email(), z.literal("")]).default(""),
   phone: short.default(""),
-  age: z.number().int().min(18).max(110).nullable().default(null),
-  income: z.number().min(0).max(10000000).nullable().default(null),
-  budget: z.number().min(0).max(1000000).nullable().default(null),
+  company: short.default(""),
+  budget: z.number().min(0).max(1000000000).nullable().default(null),
   goals: optText,
-  existingCover: optText,
-  dependants: short.default(""),
+  currentSituation: optText,
+  stakeholders: short.default(""),
   notes: optText,
   stage: z.enum(STAGES as [string, ...string[]]).default("New"),
   lastContact: short.default(""),
@@ -90,6 +86,118 @@ const segments = z
   .max(2000);
 const safe = (value: unknown) =>
   Response.json(value, { headers: { "Cache-Control": "no-store" } });
+// What the client sends for each action. The body is not validated as a whole.
+// Each `unknown` input is parsed with zod, coerced or only tested for
+// truthiness where it is used, and the ids and the revision only ever reach
+// bound SQL parameters scoped to the caller's workspace.
+type Revision = { revision?: number };
+type StudioRequest =
+  | ({
+      action: "save_lead";
+      id?: string;
+      memberId?: string;
+      reason?: unknown;
+      data?: unknown;
+    } & Revision)
+  | ({
+      action: "save_task" | "save_product";
+      id?: string;
+      data?: unknown;
+    } & Revision)
+  | ({ action: "complete_task"; id: string; done?: unknown } & Revision)
+  | {
+      action:
+        | "draft_followup"
+        | "mark_sent"
+        | "analyse"
+        | "withdraw_session"
+        | "delete_session";
+      id: string;
+    }
+  | { action: "prepare"; leadId: string; productIds?: unknown; goal?: unknown }
+  | ({ action: "save_prep"; id: string; data?: unknown } & Revision)
+  | ({ action: "review_prep"; id: string; reviewed?: unknown } & Revision)
+  | { action: "create_session"; data?: unknown }
+  | {
+      action: "finish_session";
+      id: string;
+      duration?: unknown;
+      videoParts?: unknown;
+      audioParts?: unknown;
+      partial?: unknown;
+      slideMarks?: unknown;
+    }
+  | ({
+      action: "save_transcript";
+      id: string;
+      transcript?: unknown;
+      source?: unknown;
+      segments?: unknown;
+    } & Revision)
+  | ({ action: "session_note"; id: string; notes?: unknown } & Revision)
+  | { action: "coach_comment"; id: string; text?: unknown }
+  | { action: "settings"; name?: unknown }
+  | { action: "remove_examples" | "load_examples" }
+  | { action: "invite"; email?: unknown; role?: unknown }
+  | { action: "join"; token?: unknown }
+  | { action: "reset_link"; memberId?: unknown }
+  | { action: "remove_access"; memberId?: unknown };
+type InvitationRow = {
+  token_hash: string;
+  workspace_id: string;
+  email: string;
+  role: string;
+  expires_at: string;
+  used_by: string | null;
+};
+async function ownsWorkspace(c: Context) {
+  const workspace = await c.db
+    .prepare("SELECT owner_id FROM workspaces WHERE id = ?")
+    .bind(c.workspace.id)
+    .first<{ owner_id: string }>();
+  return workspace?.owner_id === c.identity.userId;
+}
+/**
+ * The teammate an account action is about. These actions exist only where
+ * Sales Studio manages the passwords, and only for the workspace owner
+ * acting on somebody else.
+ */
+async function teammate(c: Context, memberId: unknown) {
+  const builtIn = accounts();
+  if (!builtIn)
+    throw new HttpError(404, "This server does not manage passwords.");
+  if (!(await ownsWorkspace(c)))
+    throw new HttpError(
+      403,
+      "Only the workspace owner can manage a teammate's sign-in.",
+    );
+  const member = await c.db
+    .prepare(
+      "SELECT id,user_id,email FROM members WHERE id = ? AND workspace_id = ? AND example = 0",
+    )
+    .bind(z.string().min(1).max(100).parse(memberId), c.workspace.id)
+    .first<{ id: string; user_id: string; email: string }>();
+  if (!member)
+    throw new HttpError(404, "That teammate is not in this workspace.");
+  if (member.user_id === c.identity.userId)
+    throw new HttpError(
+      422,
+      "This is for teammates. Your own password is under Your account in Settings.",
+    );
+  return { builtIn, member };
+}
+/** For the owner: the members of this workspace who cannot sign in. */
+async function membersWithoutAccess(c: Context) {
+  const ids = await accounts()!.withoutAccess();
+  if (!ids.length) return [];
+  const rows = await c.db
+    .prepare(
+      `SELECT id FROM members WHERE workspace_id = ? AND user_id IN (${ids.map(() => "?").join(",")})`,
+    )
+    .bind(c.workspace.id, ...ids)
+    .all<{ id: string }>();
+  return rows.results.map((row) => row.id);
+}
 export async function GET() {
   try {
     const c = await context();
@@ -99,12 +207,22 @@ export async function GET() {
       )
       .bind(c.workspace.id)
       .all();
+    const owner = accounts() ? await ownsWorkspace(c) : false;
     return safe({
       user: c.user,
       workspace: c.workspace,
       members: members.results,
       records: await allRecords(c),
       aiEnabled: !!aiKey(),
+      // Present only where Sales Studio signs people in itself.
+      account: accounts()
+        ? {
+            email: c.identity.email,
+            name: c.identity.displayName,
+            owner,
+            noAccess: owner ? await membersWithoutAccess(c) : [],
+          }
+        : null,
     });
   } catch (e) {
     return responseError(e);
@@ -116,14 +234,14 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 250000)
       throw new HttpError(413, "This note is too large. Please shorten it.");
-    let b: any;
+    let b: StudioRequest;
     try {
       b = JSON.parse(raw);
     } catch {
       throw new HttpError(400, "Please send a valid request.");
     }
     const c = await context();
-    let result: any;
+    let result: unknown;
     switch (b.action) {
       case "save_lead": {
         const data = leadSchema.parse(b.data);
@@ -199,8 +317,8 @@ export async function POST(request: Request) {
         break;
       }
       case "draft_followup": {
-        const task = (await record(c, b.id, "task")) as Task;
-        const lead = (await record(c, task.leadId, "lead")) as Lead;
+        const task = await record(c, b.id, "task");
+        const lead = await record(c, task.leadId, "lead");
         if (!lead.contactAllowed)
           throw new HttpError(422, "This lead is marked do not contact.");
         const draft = draftFollowup(lead, task);
@@ -217,7 +335,7 @@ export async function POST(request: Request) {
         break;
       }
       case "prepare": {
-        const lead = (await record(c, b.leadId, "lead")) as Lead;
+        const lead = await record(c, b.leadId, "lead");
         const products = (await allRecords(c)).filter(
           (r) =>
             r.kind === "product" &&
@@ -352,14 +470,16 @@ export async function POST(request: Request) {
               mime: string;
             }>()
         ).results;
-        for (const channel of ["video", "audio"]) {
+        for (const channel of ["video", "audio"] as const) {
           const p = parts.filter((r) => r.channel === channel);
           if (p.some((r, i) => r.part !== i))
             throw new HttpError(
               409,
               "Some recording parts have not uploaded yet. Retry the upload.",
             );
-          const expected = Number(b[`${channel}Parts`] || 0);
+          const expected = Number(
+            (channel === "video" ? b.videoParts : b.audioParts) || 0,
+          );
           if (expected !== p.length)
             throw new HttpError(
               409,
@@ -404,7 +524,7 @@ export async function POST(request: Request) {
         break;
       }
       case "analyse": {
-        const old = (await record(c, b.id, "session")) as Session;
+        const old = await record(c, b.id, "session");
         if (!old.consent)
           throw new HttpError(403, "Processing permission was withdrawn.");
         if (!old.transcript.trim())
@@ -503,9 +623,7 @@ export async function POST(request: Request) {
             .all<{
               object_key: string;
             }>();
-          const evidence = ((item as any).evidence || []) as {
-            key: string;
-          }[];
+          const evidence = item.kind === "task" ? item.evidence || [] : [];
           const keys = [
             ...parts.results.map((p) => p.object_key),
             ...evidence.map((e) => e.key),
@@ -550,7 +668,7 @@ export async function POST(request: Request) {
           )
           .run();
         result = {
-          inviteUrl: `${new URL(request.url).origin}/?invite=${token}`,
+          inviteUrl: `${publicOrigin(request)}/?invite=${token}`,
           email,
         };
         break;
@@ -564,7 +682,7 @@ export async function POST(request: Request) {
             "SELECT * FROM invitations WHERE token_hash = ? AND used_by IS NULL AND expires_at > ?",
           )
           .bind(tokenHash, now())
-          .first<any>();
+          .first<InvitationRow>();
         if (
           !invitation ||
           invitation.email.toLowerCase() !== c.identity.email.toLowerCase()
@@ -599,11 +717,34 @@ export async function POST(request: Request) {
           { joined: true },
           {
             headers: {
-              "Set-Cookie": `studio_workspace=${invitation.workspace_id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000`,
+              "Set-Cookie": `studio_workspace=${invitation.workspace_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secureCookie(request)}`,
               "Cache-Control": "no-store",
             },
           },
         );
+      }
+      case "reset_link": {
+        // A link that lets a teammate choose a new password. There is no
+        // email on a standalone server, so the owner passes the link on.
+        // Owner only: whoever holds the link can sign in as that teammate.
+        const { builtIn, member } = await teammate(c, b.memberId);
+        const { token } = await builtIn.createReset(member.user_id);
+        await event(c, "reset_link", member.id).run();
+        result = {
+          resetUrl: `${publicOrigin(request)}/?reset=${token}`,
+          email: member.email,
+        };
+        break;
+      }
+      case "remove_access": {
+        // Signs a teammate out everywhere and stops them signing in again,
+        // for example when they leave. Their leads and history stay in the
+        // workspace. A new password link gives the access back.
+        const { builtIn, member } = await teammate(c, b.memberId);
+        await builtIn.removeAccess(member.user_id);
+        await event(c, "remove_access", member.id).run();
+        result = { email: member.email };
+        break;
       }
       default:
         throw new HttpError(400, "Unknown action.");

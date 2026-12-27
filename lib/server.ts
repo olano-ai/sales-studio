@@ -1,16 +1,10 @@
 import { env } from "cloudflare:workers";
 import { cookies } from "next/headers";
-import { getChatGPTUser } from "@/app/chatgpt-auth";
-import type { Member, RecordItem, Session } from "./types";
+import type { Kind, Member, RecordItem, RecordOf } from "./types";
 import { assessTranscript } from "./coaching";
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { HttpError } from "./errors";
+import { accounts, currentIdentity } from "./identity";
+export { HttpError };
 export function database() {
   if (!env.DB)
     throw new HttpError(
@@ -35,10 +29,29 @@ export async function hash(value: string) {
 }
 export const now = () => new Date().toISOString();
 export const id = () => crypto.randomUUID();
+/**
+ * The address people open the site at. The standalone server can be told it
+ * (SALES_STUDIO_URL), which it needs behind a reverse proxy; otherwise it is
+ * the address this request was made to.
+ */
+export function publicOrigin(request: Request) {
+  return env.PUBLIC_URL || new URL(request.url).origin;
+}
+/** `; Secure` for a cookie, when the site is served over HTTPS. */
+export function secureCookie(request: Request) {
+  return publicOrigin(request).startsWith("https:") ? "; Secure" : "";
+}
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin)
-    throw new HttpError(403, "Please make this change from Sales Studio.");
+  if (origin && origin !== publicOrigin(request))
+    throw new HttpError(
+      403,
+      env.PUBLIC_URL
+        ? `This server is set up for ${env.PUBLIC_URL}. Open Sales Studio at that address.`
+        : accounts()
+          ? "This request came from a different address than the server sees. If Sales Studio is behind a reverse proxy, set SALES_STUDIO_URL to the address people open."
+          : "Please make this change from Sales Studio.",
+    );
   if (request.headers.get("sec-fetch-site") === "cross-site")
     throw new HttpError(403, "Cross-site requests are not allowed.");
 }
@@ -56,12 +69,17 @@ export type Context = {
   };
 };
 export async function context(): Promise<Context> {
-  const identity = await getChatGPTUser();
-  if (!identity)
+  const identity = await currentIdentity();
+  if (!identity) {
+    if (accounts())
+      throw new HttpError(401, "Sign in to open your workspace.", {
+        signIn: "password",
+      });
     throw new HttpError(
       401,
       "Sign in with ChatGPT to open your private workspace.",
     );
+  }
   const db = database();
   const preferred = (await cookies()).get("studio_workspace")?.value;
   let user = preferred
@@ -115,9 +133,41 @@ export function manager(c: Context) {
   if (!isManager(c))
     throw new HttpError(403, "This action is available to your team manager.");
 }
-export function hydrate(row: any): RecordItem {
+type RecordRow = {
+  id: string;
+  member_id: string;
+  kind: Kind;
+  data: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+// Leads saved by earlier versions used field names that assumed one kind of
+// sale. Read them into today's names so that nothing a team wrote is lost. The
+// two fields that no longer exist (age and monthly income) move into the notes.
+// The next save stores the lead in this shape.
+function currentLeadShape(data: Record<string, unknown>) {
+  data.currentSituation ??= data.existingCover ?? "";
+  data.stakeholders ??= data.dependants ?? "";
+  data.company ??= "";
+  const earlier = [
+    typeof data.age === "number" ? `age ${data.age}` : "",
+    typeof data.income === "number"
+      ? `monthly income SGD ${data.income.toLocaleString("en-SG")}`
+      : "",
+  ].filter(Boolean);
+  if (earlier.length)
+    data.notes = [data.notes, `Recorded earlier: ${earlier.join(", ")}.`]
+      .filter(Boolean)
+      .join("\n");
+  for (const retired of ["existingCover", "dependants", "age", "income"])
+    delete data[retired];
+  return data;
+}
+export function hydrate(row: RecordRow): RecordItem {
+  const data = JSON.parse(row.data);
   return {
-    ...JSON.parse(row.data),
+    ...(row.kind === "lead" ? currentLeadShape(data) : data),
     id: row.id,
     memberId: row.member_id,
     revision: row.revision,
@@ -126,19 +176,25 @@ export function hydrate(row: any): RecordItem {
     kind: row.kind,
   };
 }
+export function record<K extends Kind>(
+  c: Context,
+  recordId: string,
+  kind: K,
+): Promise<RecordOf<K>>;
+export function record(c: Context, recordId: string): Promise<RecordItem>;
 export async function record(
   c: Context,
   recordId: string,
-  kind?: string,
-): Promise<any> {
-  // Ids arrive unchecked from request bodies. D1 throws when asked to bind a
-  // missing or structured value, which would surface as a server failure.
+  kind?: Kind,
+): Promise<RecordItem> {
+  // Ids arrive unchecked from request bodies. The database throws when asked to
+  // bind a missing or structured value, which would surface as a server failure.
   if (typeof recordId !== "string")
     throw new HttpError(404, "This record is not available.");
   const row = await c.db
     .prepare("SELECT * FROM records WHERE id = ? AND workspace_id = ?")
     .bind(recordId, c.workspace.id)
-    .first<any>();
+    .first<RecordRow>();
   if (
     !row ||
     (kind && row.kind !== kind) ||
@@ -156,8 +212,8 @@ export function event(c: Context, action: string, recordId: string) {
 }
 export async function createRecord(
   c: Context,
-  kind: string,
-  data: any,
+  kind: Kind,
+  data: Record<string, unknown>,
   owner = c.user.id,
   recordId = id(),
 ) {
@@ -189,12 +245,16 @@ export async function createRecord(
 }
 export async function updateRecord(
   c: Context,
-  old: any,
-  updates: any,
+  old: RecordItem,
+  updates: Record<string, unknown>,
   expected?: number,
 ) {
   const revision = expected ?? old.revision;
-  const { id: rid, memberId, createdAt, updatedAt, revision: _, ...data } = old;
+  const rid = old.id;
+  // These live in the row's own columns, not in its JSON document.
+  const data: Record<string, unknown> = { ...old };
+  for (const column of ["id", "memberId", "createdAt", "updatedAt", "revision"])
+    delete data[column];
   const result = await c.db.batch([
     c.db
       .prepare(
@@ -224,22 +284,22 @@ export async function allRecords(c: Context) {
           "SELECT * FROM records WHERE workspace_id = ? ORDER BY created_at DESC",
         )
         .bind(c.workspace.id)
-        .all()
+        .all<RecordRow>()
     : await c.db
         .prepare(
           "SELECT * FROM records WHERE workspace_id = ? AND (member_id = ? OR kind = 'product') ORDER BY created_at DESC",
         )
         .bind(c.workspace.id, c.user.id)
-        .all();
+        .all<RecordRow>();
   return rows.results.map(hydrate);
 }
 export function aiKey() {
-  return (env as any).OPENAI_API_KEY as string | undefined;
+  return env.OPENAI_API_KEY;
 }
 export function responseError(error: unknown) {
   if (error instanceof HttpError)
     return Response.json(
-      { error: error.message },
+      { ...error.extra, error: error.message },
       { status: error.status, headers: { "Cache-Control": "no-store" } },
     );
   console.error(
@@ -268,8 +328,8 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
   ];
   const add = (
     key: string,
-    kind: string,
-    data: any,
+    kind: Kind,
+    data: Record<string, unknown>,
     owner = mid,
     date = time,
   ) =>
@@ -291,47 +351,42 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
   const names = [
     [
       "Sarah Tan",
-      34,
-      6500,
-      "Protect my family and review existing hospital cover.",
-      "Employer hospital plan. Personal cover needs review.",
-      "Partner and one child",
+      "Northlight Studio",
+      "A simpler setup her team will actually use, in place before next quarter.",
+      "Spreadsheets and an older tool the team has outgrown.",
+      "Her operations lead and finance manager",
       "Meeting booked",
     ],
     [
       "James Lim",
-      42,
-      9000,
-      "Income protection and a manageable monthly budget.",
-      "Life policy started five years ago.",
-      "Partner and two children",
+      "Lim & Co Trading",
+      "Predictable monthly costs and no long contract.",
+      "With another supplier. The contract ends in March.",
+      "His business partner",
       "Following up",
     ],
     [
       "Emily Wong",
-      29,
-      4800,
-      "Understand a simple starting point for protection.",
       "",
-      "None",
+      "Understand the simplest way to get started.",
+      "",
+      "Deciding on her own",
       "New",
     ],
     [
       "Daniel Koh",
-      38,
-      7200,
-      "Review coverage after becoming a parent.",
-      "Employer coverage only.",
-      "Partner and a newborn",
+      "Koh Logistics",
+      "Review the options now that his team has doubled.",
+      "On the basic package only.",
+      "His co-founder",
       "Contacted",
     ],
     [
       "Rachel Ng",
-      45,
-      8000,
-      "Review existing cover and next policy anniversary.",
-      "Existing protection policies.",
-      "Partner",
+      "Ng Design Works",
+      "Review the current agreement before it renews.",
+      "Existing customer on the standard package.",
+      "Her office manager",
       "Won",
     ],
   ];
@@ -341,15 +396,14 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
       "lead",
       {
         name: n[0],
-        age: n[1],
-        income: n[2],
-        goals: n[3],
-        existingCover: n[4],
-        dependants: n[5],
-        stage: n[6],
-        email: `${String(n[0]).split(" ")[0].toLowerCase()}@example.com`,
+        company: n[1],
+        goals: n[2],
+        currentSituation: n[3],
+        stakeholders: n[4],
+        stage: n[5],
+        email: `${n[0].split(" ")[0].toLowerCase()}@example.com`,
         phone: "",
-        budget: i === 0 ? 250 : null,
+        budget: i === 0 ? 12000 : null,
         notes: "Fictional example. Replace with your own lead.",
         lastContact: i ? today : "",
         nextMeeting: i === 0 ? `${tomorrow}T10:00` : "",
@@ -359,7 +413,7 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
     ),
   );
   [
-    ["Clarify the monthly budget", 1, today],
+    ["Clarify the budget", 1, today],
     ["Prepare questions for the first meeting", 0, today],
     ["Agree on a review call", 4, tomorrow],
   ].forEach((t, i) =>
@@ -375,7 +429,7 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
     }),
   );
   const transcript =
-    "Thank you for meeting with me today. I would like to understand what matters most to you before we discuss any products. What would you most like your insurance to protect? Tell me about the cover you already have through work. For example, a hospital plan and an income protection policy address different needs. Every product has exclusions and limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
+    "Thank you for meeting with me today. I would like to understand what matters most to you before we look at any options. What would a good outcome look like for you? Tell me about what you use today. For example, the starter package and the full package suit different needs. Every option has limitations, and we should review those together. Does that make sense so far? What questions would you like to explore? As a next step, I can help organise the information we still need. Shall we schedule a short follow-up next Tuesday?";
   for (let i = 0; i < 3; i++) {
     const report = assessTranscript(transcript, 90, []);
     report.method = "example";
@@ -390,7 +444,7 @@ export async function seedExamples(db: D1Database, ws: string, mid: string) {
         prepId: "",
         title: [
           "Getting the opening right",
-          "Explaining cover clearly",
+          "Explaining the options clearly",
           "A clearer next step",
         ][i],
         mode: "practice",

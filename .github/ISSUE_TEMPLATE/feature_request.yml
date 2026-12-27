@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. Sales Studio is a small prototype with a few deliberate limits; the "What it deliberately does not do" section of the README lists them. Requests that cross those lines (scoring faces or emotions, sending messages automatically, generating insurance advice) will be declined.
+        Thanks for the idea. Sales Studio is a small prototype with a few deliberate limits; the "What it deliberately does not do" section of the README lists them. Requests that cross those lines (scoring faces or emotions, sending messages automatically, generating product advice or prices) will be declined.
   - type: textarea
     id: problem
     attributes:

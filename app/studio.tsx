@@ -80,6 +80,7 @@ const WorkspaceSettings = lazy(() =>
   import("./team-settings").then((m) => ({ default: m.WorkspaceSettings })),
 );
 import { Badge, Busy, Empty, Field, Picker, money, type Mutate } from "./ui";
+import { AccountGate } from "./account-gate";
 import {
   initials,
   STAGES,
@@ -104,28 +105,52 @@ type Destination = {
   prep?: string;
   session?: string;
 };
+// The page tools API (WebMCP) is not in TypeScript's DOM library; this is the
+// part of it the workspace uses.
+type PageTool = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  execute: (args: Record<string, unknown>) => Promise<{
+    content: { type: "text"; text: string }[];
+  }>;
+};
+type ModelContext = {
+  registerTool?: (tool: PageTool, options: { signal: AbortSignal }) => void;
+  unregisterTool?: (name: string) => void;
+};
 export default function Studio() {
   const [state, setState] = useState<State | null>(null),
     [error, setError] = useState(""),
     [unauthorized, setUnauthorized] = useState(false),
+    // True where Sales Studio signs people in itself (a standalone server),
+    // as opposed to a host that does it.
+    [passwordSignIn, setPasswordSignIn] = useState(false),
     [view, setView] = useState<View>("today"),
     [destination, setDestination] = useState<Destination>({}),
     [leadForm, setLeadForm] = useState<Lead | "new" | null>(null),
     [detail, setDetail] = useState(""),
-    [invite, setInvite] = useState("");
+    [invite, setInvite] = useState(""),
+    [reset, setReset] = useState("");
   const recording = useRef(false);
   const refresh = useCallback(async () => {
     const response = await fetch("/api/studio", { cache: "no-store" });
-    const data: any = await response.json();
+    const data: State & { error?: string; signIn?: string } =
+      await response.json();
     if (!response.ok) {
       setUnauthorized(response.status === 401);
+      setPasswordSignIn(data.signIn === "password");
       throw new Error(data.error || "Your workspace could not load.");
     }
     setState(data);
+    setUnauthorized(false);
     setError("");
-    return data as State;
+    return data;
   }, []);
   useEffect(() => {
+    // refresh() sets state only after its request resolves, never while this
+    // effect runs; the rule cannot see that through the async callback.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh().catch((e) => setError(e.message));
     const read = () => {
       const p = new URLSearchParams(location.search);
@@ -144,24 +169,25 @@ export default function Studio() {
         session: p.get("session") || "",
       });
       setInvite(p.get("invite") || "");
+      setReset(p.get("reset") || "");
     };
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
   }, [refresh]);
   const mutate: Mutate = useCallback(
-    async (body, ai = false) => {
+    async <T,>(body: Record<string, unknown>, ai = false) => {
       try {
         const response = await fetch(ai ? "/api/ai" : "/api/studio", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
-        const result: any = await response.json();
+        const result: { error?: string; record?: T } = await response.json();
         if (!response.ok)
           throw new Error(result.error || "That change could not be saved.");
         await refresh();
-        return result.record ?? result;
+        return result.record ?? (result as T);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Please try again.");
         throw e;
@@ -188,12 +214,14 @@ export default function Studio() {
   const onActive = useCallback((active: boolean) => {
     recording.current = active;
   }, []);
+  const userId = state?.user.id;
   useEffect(() => {
-    if (!state) return;
-    const context = (document as any).modelContext;
+    if (!userId) return;
+    const context = (document as Document & { modelContext?: ModelContext })
+      .modelContext;
     if (!context?.registerTool) return;
     const controller = new AbortController();
-    const registrations = [
+    const registrations: PageTool[] = [
       {
         name: "navigate_sales_studio",
         description: "Open a visible Sales Studio section.",
@@ -202,12 +230,14 @@ export default function Studio() {
           properties: { view: { type: "string", enum: views } },
           required: ["view"],
         },
-        execute: async (args: any) => {
-          if (!views.includes(args.view)) throw new Error("Unknown section");
+        execute: async (args) => {
+          const view = args.view;
+          if (typeof view !== "string" || !views.includes(view))
+            throw new Error("Unknown section");
           if (recording.current)
             throw new Error("Save the active recording first");
-          go(args.view);
-          return { content: [{ type: "text", text: `Opened ${args.view}.` }] };
+          go(view as View);
+          return { content: [{ type: "text", text: `Opened ${view}.` }] };
         },
       },
       {
@@ -224,10 +254,10 @@ export default function Studio() {
           },
           required: ["name"],
         },
-        execute: async (args: any) => {
+        execute: async (args) => {
           if (recording.current)
             throw new Error("Save the active recording first");
-          const lead = await mutate({
+          const lead = await mutate<Lead>({
             action: "save_lead",
             data: {
               name: args.name,
@@ -264,7 +294,30 @@ export default function Studio() {
       if (context.unregisterTool)
         for (const tool of registrations) context.unregisterTool(tool.name);
     };
-  }, [state?.user.id, go, mutate]);
+  }, [userId, go, mutate]);
+  // Sign-in screens, where Sales Studio signs people in itself. A password
+  // link is honoured whoever is signed in, since its holder may be on a
+  // device that still has an old session.
+  if (
+    (!state && unauthorized && passwordSignIn) ||
+    (reset && (passwordSignIn || state?.account))
+  )
+    return (
+      <AccountGate
+        invite={invite}
+        reset={reset}
+        onSignedIn={(used) => {
+          if (used) {
+            const u = new URL(location.href);
+            u.searchParams.delete(used);
+            history.replaceState(null, "", u);
+            if (used === "invite") setInvite("");
+            else setReset("");
+          }
+          void refresh().catch((e) => setError(e.message));
+        }}
+      />
+    );
   if (!state)
     return (
       <div className="loading-screen">
@@ -367,7 +420,7 @@ export default function Studio() {
             <div className="example-banner">
               <span>
                 <span className="tiny-dot" />
-                You're exploring with fictional example data.
+                You&apos;re exploring with fictional example data.
               </span>
               <button onClick={() => go("settings")}>
                 Manage examples
@@ -559,9 +612,7 @@ function AppSidebar({
           <span>
             <strong>{state.user.name}</strong>
             <small>
-              {state.user.role === "manager"
-                ? "Team manager"
-                : "Insurance adviser"}
+              {state.user.role === "manager" ? "Team manager" : "Sales adviser"}
             </small>
           </span>
           <ChevronRight size={14} />
@@ -1069,12 +1120,11 @@ function LeadForm({
       name: lead?.name || "",
       email: lead?.email || "",
       phone: lead?.phone || "",
-      age: lead?.age?.toString() || "",
-      income: lead?.income?.toString() || "",
+      company: lead?.company || "",
       budget: lead?.budget?.toString() || "",
       goals: lead?.goals || "",
-      existingCover: lead?.existingCover || "",
-      dependants: lead?.dependants || "",
+      currentSituation: lead?.currentSituation || "",
+      stakeholders: lead?.stakeholders || "",
       notes: lead?.notes || "",
       stage: lead?.stage || "New",
       lastContact: lead?.lastContact || "",
@@ -1084,7 +1134,7 @@ function LeadForm({
     [owner, setOwner] = useState(lead?.memberId || state.user.id),
     [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false);
-  function value(key: keyof typeof form, v: any) {
+  function value(key: keyof typeof form, v: string | boolean) {
     setForm((f) => ({ ...f, [key]: v }));
   }
   async function submit(e: React.FormEvent) {
@@ -1093,11 +1143,9 @@ function LeadForm({
     try {
       const data = {
         ...form,
-        age: form.age === "" ? null : Number(form.age),
-        income: form.income === "" ? null : Number(form.income),
         budget: form.budget === "" ? null : Number(form.budget),
       };
-      const r = await mutate({
+      const r = await mutate<Lead>({
         action: "save_lead",
         id: lead?.id,
         revision: lead?.revision,
@@ -1167,33 +1215,14 @@ function LeadForm({
                 placeholder="+65 ..."
               />
             </Field>
-            <Field label="Age">
+            <Field label="Company or organisation">
               <Input
-                type="number"
-                min={18}
-                max={110}
-                value={form.age}
-                onChange={(e) => value("age", e.target.value)}
+                value={form.company}
+                onChange={(e) => value("company", e.target.value)}
                 placeholder="Optional"
               />
             </Field>
-            <Field label="Dependants">
-              <Input
-                value={form.dependants}
-                onChange={(e) => value("dependants", e.target.value)}
-                placeholder="Only what they shared"
-              />
-            </Field>
-            <Field label="Monthly income (SGD)">
-              <Input
-                type="number"
-                min={0}
-                value={form.income}
-                onChange={(e) => value("income", e.target.value)}
-                placeholder="Optional"
-              />
-            </Field>
-            <Field label="Comfortable monthly budget (SGD)">
+            <Field label="Budget (SGD)">
               <Input
                 type="number"
                 min={0}
@@ -1208,15 +1237,22 @@ function LeadForm({
               rows={2}
               value={form.goals}
               onChange={(e) => value("goals", e.target.value)}
-              placeholder="Protecting their family, reviewing current cover…"
+              placeholder="What they want to achieve, and by when…"
             />
           </Field>
-          <Field label="Existing cover / policies">
+          <Field label="What do they use today?">
             <Textarea
               rows={2}
-              value={form.existingCover}
-              onChange={(e) => value("existingCover", e.target.value)}
-              placeholder="Summarise confirmed information; avoid policy numbers."
+              value={form.currentSituation}
+              onChange={(e) => value("currentSituation", e.target.value)}
+              placeholder="Summarise what they told you; avoid account numbers."
+            />
+          </Field>
+          <Field label="Who else is involved?">
+            <Input
+              value={form.stakeholders}
+              onChange={(e) => value("stakeholders", e.target.value)}
+              placeholder="Other people who are part of the decision"
             />
           </Field>
           <div className="form-grid">
@@ -1261,7 +1297,7 @@ function LeadForm({
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="e.g. Policy issued and acceptance confirmed"
+                placeholder="e.g. Contract signed and deposit received"
               />
             </Field>
           )}
@@ -1311,7 +1347,8 @@ function LeadDetail({
         <SheetTitle>{lead.name}</SheetTitle>
         <SheetDescription>
           {lead.example ? "Fictional example contact · " : ""}
-          {state.members.find((m) => m.id === lead.memberId)?.name}'s contact
+          {state.members.find((m) => m.id === lead.memberId)?.name}&apos;s
+          contact
         </SheetDescription>
       </SheetHeader>
       <div className="lead-detail-body">
@@ -1340,16 +1377,20 @@ function LeadDetail({
         </div>
         <div className="profile-facts">
           <div>
-            <small>Age</small>
-            <strong>{lead.age ?? "Not shared"}</strong>
+            <small>Company</small>
+            <strong>{lead.company || "Not shared"}</strong>
           </div>
           <div>
-            <small>Monthly income</small>
-            <strong>{money(lead.income)}</strong>
-          </div>
-          <div>
-            <small>Monthly budget</small>
+            <small>Budget</small>
             <strong>{money(lead.budget)}</strong>
+          </div>
+          <div>
+            <small>Last contact</small>
+            <strong>
+              {lead.lastContact
+                ? new Date(lead.lastContact).toLocaleDateString()
+                : "Not yet"}
+            </strong>
           </div>
           <div>
             <small>Next meeting</small>
@@ -1364,14 +1405,14 @@ function LeadDetail({
         <p className="profile-prose">
           {lead.goals || "Their priorities are still to be explored."}
         </p>
-        <h3>Existing cover</h3>
+        <h3>What they use today</h3>
         <p className="profile-prose">
-          {lead.existingCover || "Confirm in your next conversation."}
+          {lead.currentSituation || "Confirm in your next conversation."}
         </p>
-        {lead.dependants && (
+        {lead.stakeholders && (
           <>
-            <h3>Dependants</h3>
-            <p className="profile-prose">{lead.dependants}</p>
+            <h3>Who else is involved</h3>
+            <p className="profile-prose">{lead.stakeholders}</p>
           </>
         )}
         {lead.notes && (
