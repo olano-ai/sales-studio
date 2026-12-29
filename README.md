@@ -15,10 +15,12 @@ industry.
 
 [![CI](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/olano-ai/sales-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4f.svg)](LICENSE)
-[![Self-hosted: Docker or Node.js](https://img.shields.io/badge/self--hosted-Docker%20%7C%20Node.js-cc4a20.svg)](docs/self-hosting.md)
+[![Self-hosted: Docker or Node.js](https://img.shields.io/badge/self--hosted-Docker%20%7C%20Node.js-2b6cb0.svg)](docs/self-hosting.md)
 [![Database: SQLite](https://img.shields.io/badge/database-SQLite-003b57.svg?logo=sqlite&logoColor=white)](docs/self-hosting.md)
 [![TypeScript: strict](https://img.shields.io/badge/TypeScript-strict-3178c6.svg?logo=typescript&logoColor=white)](tsconfig.json)
 [![AI: optional](https://img.shields.io/badge/AI-optional-6e746a.svg)](#ai-is-optional)
+[![GitHub stars](https://img.shields.io/github/stars/olano-ai/sales-studio?style=flat&color=2b6cb0)](https://github.com/olano-ai/sales-studio/stargazers)
+[![Clones](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Folano-ai%2Folano%2Fstats%2Fsales-studio%2Fbadges%2Fclones.json&color=2b6cb0&labelColor=555555)](#clones)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-92a376.svg)](CONTRIBUTING.md)
 
 [Quick start](#quick-start) ·
@@ -481,6 +483,14 @@ compliant on its own.
 
 [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately,
 what the application enforces, and what is left to the person deploying it.
+
+## Star history
+
+[![Star history chart](https://api.star-history.com/svg?repos=olano-ai/sales-studio&type=Date)](https://star-history.com/#olano-ai/sales-studio&Date)
+
+## Clones
+
+<img src="https://raw.githubusercontent.com/olano-ai/olano/stats/sales-studio/charts/traffic.svg" alt="Cumulative clones for olano-ai/sales-studio since the first recorded day">
 
 ## Contributing
 
